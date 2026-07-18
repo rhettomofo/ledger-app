@@ -10,6 +10,7 @@ import AccountsTab from "@/components/AccountsTab";
 import TransactionsTab from "@/components/TransactionsTab";
 import BudgetsTab from "@/components/BudgetsTab";
 import AccountTab from "@/components/AccountTab";
+import ImportTab from "@/components/ImportTab";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -72,6 +73,15 @@ export default function DashboardPage() {
                 categoryNames={data.categoryNames}
                 categoryColors={data.categoryColors}
                 onSetLimit={data.setBudgetLimit}
+              />
+            )}
+            {tab === "import" && (
+              <ImportTab
+                transactions={data.transactions}
+                accounts={data.accounts}
+                categoryNames={data.categoryNames}
+                categoryColors={data.categoryColors}
+                onImport={data.addTransactions}
               />
             )}
             {tab === "account" && <AccountTab />}

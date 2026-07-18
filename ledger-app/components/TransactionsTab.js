@@ -95,7 +95,8 @@ export default function TransactionsTab({ transactions, accounts, categoryNames,
         style={{ width: "100%", maxWidth: 320, marginBottom: 12 }}
       />
 
-      <div className="card" style={{ padding: 0, overflowX: "auto" }}>
+      <div className="card perforated-top" style={{ padding: 0, overflowX: "auto" }}>
+       <div className="greenbar-faint">
         <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
           <thead>
             <tr style={{ background: "var(--forest-dark)", color: "#fff", textAlign: "left" }}>
@@ -131,6 +132,7 @@ export default function TransactionsTab({ transactions, accounts, categoryNames,
             )}
           </tbody>
         </table>
+       </div>
       </div>
     </div>
   );

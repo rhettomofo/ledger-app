@@ -74,6 +74,12 @@ export function useLedgerData() {
     const { error } = await supabase.from("transactions").insert({ ...tx, user_id: user.id });
     if (error) setError(error.message); else loadAll();
   };
+  const addTransactions = async (txList) => {
+    const rows = txList.map((t) => ({ ...t, user_id: user.id }));
+    const { error } = await supabase.from("transactions").insert(rows);
+    if (error) setError(error.message); else loadAll();
+    return { error };
+  };
   const deleteTransaction = async (id) => {
     const { error } = await supabase.from("transactions").delete().eq("id", id);
     if (error) setError(error.message); else loadAll();
@@ -97,7 +103,7 @@ export function useLedgerData() {
     loading, error, setError,
     accounts, transactions, budgets, categoryNames, categoryColors,
     addAccount, updateAccount, deleteAccount,
-    addTransaction, deleteTransaction,
+    addTransaction, addTransactions, deleteTransaction,
     setBudgetLimit,
     addCategory,
     reload: loadAll,
