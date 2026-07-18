@@ -1,0 +1,83 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/lib/AuthContext";
+import { useLedgerData } from "@/lib/useLedgerData";
+import Sidebar from "@/components/Sidebar";
+import OverviewTab from "@/components/OverviewTab";
+import AccountsTab from "@/components/AccountsTab";
+import TransactionsTab from "@/components/TransactionsTab";
+import BudgetsTab from "@/components/BudgetsTab";
+import AccountTab from "@/components/AccountTab";
+
+export default function DashboardPage() {
+  const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
+  const [tab, setTab] = useState("overview");
+
+  const data = useLedgerData();
+
+  useEffect(() => {
+    if (!authLoading && !user) router.replace("/login");
+  }, [authLoading, user, router]);
+
+  if (authLoading || !user) {
+    return <div style={{ padding: 40, fontFamily: "sans-serif" }}>Loading…</div>;
+  }
+
+  return (
+    <div style={{ display: "flex", minHeight: "100vh" }}>
+      <Sidebar tab={tab} setTab={setTab} />
+      <main style={{ flex: 1, padding: "28px 32px", maxWidth: 1000 }}>
+        {data.error && (
+          <div className="card" style={{ background: "var(--stamp-bg)", color: "var(--stamp)", marginBottom: 16, border: "none" }}>
+            {data.error}
+          </div>
+        )}
+        {data.loading ? (
+          <p>Loading your data…</p>
+        ) : (
+          <>
+            {tab === "overview" && (
+              <OverviewTab
+                accounts={data.accounts}
+                transactions={data.transactions}
+                budgets={data.budgets}
+                categoryColors={data.categoryColors}
+              />
+            )}
+            {tab === "accounts" && (
+              <AccountsTab
+                accounts={data.accounts}
+                onAdd={data.addAccount}
+                onUpdate={data.updateAccount}
+                onDelete={data.deleteAccount}
+              />
+            )}
+            {tab === "transactions" && (
+              <TransactionsTab
+                transactions={data.transactions}
+                accounts={data.accounts}
+                categoryNames={data.categoryNames}
+                categoryColors={data.categoryColors}
+                onAdd={data.addTransaction}
+                onDelete={data.deleteTransaction}
+              />
+            )}
+            {tab === "budgets" && (
+              <BudgetsTab
+                transactions={data.transactions}
+                budgets={data.budgets}
+                categoryNames={data.categoryNames}
+                categoryColors={data.categoryColors}
+                onSetLimit={data.setBudgetLimit}
+              />
+            )}
+            {tab === "account" && <AccountTab />}
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
