@@ -3,25 +3,23 @@
 import { useState } from "react";
 import { fmtMoney } from "@/lib/constants";
 
-export default function TransactionsTab({ transactions, accounts, categoryNames, categoryColors, onAdd, onAddTransfer, onDelete }) {
+export default function TransactionsTab({
+  transactions, accounts, categoryNames, categoryColors,
+  onAdd, onAddTransfer, onDelete, onUpdateCategory, onConvertToTransfer,
+}) {
   const [showForm, setShowForm] = useState(false);
-  const [showTransferForm, setShowTransferForm] = useState(false);
   const [query, setQuery] = useState("");
   const [form, setForm] = useState({
     date: new Date().toISOString().slice(0, 10),
     description: "",
     category: categoryNames[0] || "Other",
+    otherAccount: "",
     amount: "",
     type: "expense",
     account: accounts[0]?.name || "",
   });
-  const [transferForm, setTransferForm] = useState({
-    date: new Date().toISOString().slice(0, 10),
-    fromAccount: accounts[0]?.name || "",
-    toAccount: accounts[1]?.name || accounts[0]?.name || "",
-    amount: "",
-    note: "",
-  });
+
+  const otherAccountsForForm = accounts.filter((a) => a.name !== form.account);
 
   const filtered = transactions.filter((t) => {
     const q = query.trim().toLowerCase();
@@ -32,32 +30,34 @@ export default function TransactionsTab({ transactions, accounts, categoryNames,
   const submit = (e) => {
     e.preventDefault();
     const val = Math.abs(parseFloat(form.amount));
-    if (!form.description.trim() || Number.isNaN(val)) return;
-    onAdd({
-      date: form.date,
-      description: form.description.trim(),
-      category: form.type === "income" ? "Income" : form.category,
-      amount: form.type === "income" ? val : -val,
-      account: form.account,
-    });
-    setForm((f) => ({ ...f, description: "", amount: "" }));
+    if (Number.isNaN(val)) return;
+
+    if (form.category === "Transfer") {
+      if (!form.otherAccount || form.otherAccount === form.account) return;
+      onAddTransfer({
+        account: form.account,
+        otherAccount: form.otherAccount,
+        amount: form.type === "expense" ? -val : val,
+        date: form.date,
+        note: form.description,
+      });
+    } else {
+      if (!form.description.trim()) return;
+      onAdd({
+        date: form.date,
+        description: form.description.trim(),
+        category: form.type === "income" ? "Income" : form.category,
+        amount: form.type === "income" ? val : -val,
+        account: form.account,
+      });
+    }
+    setForm((f) => ({ ...f, description: "", amount: "", otherAccount: "" }));
     setShowForm(false);
   };
 
-  const submitTransfer = (e) => {
-    e.preventDefault();
-    const val = parseFloat(transferForm.amount);
-    if (Number.isNaN(val) || val <= 0) return;
-    if (transferForm.fromAccount === transferForm.toAccount) return;
-    onAddTransfer({
-      fromAccount: transferForm.fromAccount,
-      toAccount: transferForm.toAccount,
-      amount: val,
-      date: transferForm.date,
-      note: transferForm.note,
-    });
-    setTransferForm((f) => ({ ...f, amount: "", note: "" }));
-    setShowTransferForm(false);
+  const categoryOptionsFor = (type) => {
+    const base = type === "income" ? ["Income"] : categoryNames.filter((c) => c !== "Income");
+    return [...base, "Transfer"];
   };
 
   return (
@@ -67,69 +67,28 @@ export default function TransactionsTab({ transactions, accounts, categoryNames,
           <h1 className="font-display" style={{ fontSize: 24, marginBottom: 4 }}>Transactions</h1>
           <p style={{ color: "var(--ink-muted)", fontSize: 14, margin: 0 }}>{transactions.length} entries on record</p>
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
-          <button
-            onClick={() => { setShowTransferForm((s) => !s); setShowForm(false); }}
-            style={{ padding: "10px 16px", borderRadius: 6, fontSize: 14, fontWeight: 500, border: "1px solid var(--line)", background: "var(--paper-raised)", color: "var(--forest)" }}
-          >
-            {showTransferForm ? "Cancel" : "⇄ Add transfer"}
-          </button>
-          <button className="btn-primary" onClick={() => { setShowForm((s) => !s); setShowTransferForm(false); }}>
-            {showForm ? "Cancel" : "+ Add transaction"}
-          </button>
-        </div>
+        <button className="btn-primary" onClick={() => setShowForm((s) => !s)}>
+          {showForm ? "Cancel" : "+ Add transaction"}
+        </button>
       </div>
-
-      {showTransferForm && (
-        <form onSubmit={submitTransfer} className="card" style={{ marginBottom: 20, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
-          <label style={{ fontSize: 13 }}>
-            From account
-            <select className="input" style={{ display: "block", marginTop: 4 }} value={transferForm.fromAccount} onChange={(e) => setTransferForm((f) => ({ ...f, fromAccount: e.target.value }))}>
-              {accounts.map((a) => <option key={a.id}>{a.name}</option>)}
-            </select>
-          </label>
-          <label style={{ fontSize: 13 }}>
-            To account
-            <select className="input" style={{ display: "block", marginTop: 4 }} value={transferForm.toAccount} onChange={(e) => setTransferForm((f) => ({ ...f, toAccount: e.target.value }))}>
-              {accounts.map((a) => <option key={a.id}>{a.name}</option>)}
-            </select>
-          </label>
-          <label style={{ fontSize: 13 }}>
-            Amount
-            <input className="input" style={{ display: "block", marginTop: 4 }} type="number" step="0.01" value={transferForm.amount} onChange={(e) => setTransferForm((f) => ({ ...f, amount: e.target.value }))} required />
-          </label>
-          <label style={{ fontSize: 13 }}>
-            Date
-            <input className="input" style={{ display: "block", marginTop: 4 }} type="date" value={transferForm.date} onChange={(e) => setTransferForm((f) => ({ ...f, date: e.target.value }))} />
-          </label>
-          <label style={{ fontSize: 13 }}>
-            Note (optional)
-            <input className="input" style={{ display: "block", marginTop: 4 }} value={transferForm.note} onChange={(e) => setTransferForm((f) => ({ ...f, note: e.target.value }))} placeholder="Transfer" />
-          </label>
-          <button className="btn-primary" type="submit">Save transfer</button>
-          {transferForm.fromAccount === transferForm.toAccount && (
-            <p style={{ fontSize: 12, color: "var(--stamp)", width: "100%", margin: 0 }}>Pick two different accounts.</p>
-          )}
-          <p style={{ fontSize: 12, color: "var(--ink-muted)", width: "100%", margin: 0 }}>
-            Use this for things like paying a credit card from checking. It won&apos;t count as spending or income —
-            it&apos;s just your own money moving between your own accounts.
-          </p>
-        </form>
-      )}
 
       {showForm && (
         <form onSubmit={submit} className="card" style={{ marginBottom: 20, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
           <label style={{ fontSize: 13 }}>
             Type
-            <select className="input" style={{ display: "block", marginTop: 4 }} value={form.type} onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}>
+            <select className="input" style={{ display: "block", marginTop: 4 }} value={form.type} onChange={(e) => setForm((f) => ({ ...f, type: e.target.value, category: e.target.value === "income" ? "Income" : (categoryNames[0] || "Other") }))}>
               <option value="expense">Expense</option>
               <option value="income">Income</option>
             </select>
           </label>
-          <label style={{ fontSize: 13 }}>
-            Description
-            <input className="input" style={{ display: "block", marginTop: 4 }} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} required />
-          </label>
+
+          {form.category !== "Transfer" && (
+            <label style={{ fontSize: 13 }}>
+              Description
+              <input className="input" style={{ display: "block", marginTop: 4 }} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} required />
+            </label>
+          )}
+
           <label style={{ fontSize: 13 }}>
             Amount
             <input className="input" style={{ display: "block", marginTop: 4 }} type="number" step="0.01" value={form.amount} onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))} required />
@@ -138,21 +97,41 @@ export default function TransactionsTab({ transactions, accounts, categoryNames,
             Date
             <input className="input" style={{ display: "block", marginTop: 4 }} type="date" value={form.date} onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))} />
           </label>
-          {form.type === "expense" && (
-            <label style={{ fontSize: 13 }}>
-              Category
-              <select className="input" style={{ display: "block", marginTop: 4 }} value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}>
-                {categoryNames.filter((c) => c !== "Income").map((c) => <option key={c}>{c}</option>)}
-              </select>
-            </label>
-          )}
+          <label style={{ fontSize: 13 }}>
+            Category
+            <select className="input" style={{ display: "block", marginTop: 4 }} value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}>
+              {categoryOptionsFor(form.type).map((c) => <option key={c}>{c}</option>)}
+            </select>
+          </label>
           <label style={{ fontSize: 13 }}>
             Account
-            <select className="input" style={{ display: "block", marginTop: 4 }} value={form.account} onChange={(e) => setForm((f) => ({ ...f, account: e.target.value }))}>
+            <select className="input" style={{ display: "block", marginTop: 4 }} value={form.account} onChange={(e) => setForm((f) => ({ ...f, account: e.target.value, otherAccount: "" }))}>
               {accounts.map((a) => <option key={a.id}>{a.name}</option>)}
             </select>
           </label>
+
+          {form.category === "Transfer" && (
+            <label style={{ fontSize: 13 }}>
+              {form.type === "expense" ? "To account" : "From account"}
+              <select className="input" style={{ display: "block", marginTop: 4 }} value={form.otherAccount} onChange={(e) => setForm((f) => ({ ...f, otherAccount: e.target.value }))} required>
+                <option value="" disabled>Choose an account…</option>
+                {otherAccountsForForm.map((a) => <option key={a.id}>{a.name}</option>)}
+              </select>
+            </label>
+          )}
+
           <button className="btn-primary" type="submit">Save</button>
+
+          {form.category === "Transfer" && otherAccountsForForm.length === 0 && (
+            <p style={{ fontSize: 12, color: "var(--stamp)", width: "100%", margin: 0 }}>
+              You need at least one other account to record a transfer — add one on the Accounts tab first.
+            </p>
+          )}
+          {form.category === "Transfer" && (
+            <p style={{ fontSize: 12, color: "var(--ink-muted)", width: "100%", margin: 0 }}>
+              This won&apos;t count as spending or income — it&apos;s your own money moving between your own accounts.
+            </p>
+          )}
         </form>
       )}
 
@@ -179,28 +158,16 @@ export default function TransactionsTab({ transactions, accounts, categoryNames,
           </thead>
           <tbody>
             {filtered.slice(0, 200).map((t) => (
-              <tr key={t.id} style={{ borderTop: "1px solid var(--line)", background: t.is_transfer ? "var(--bar)" : "transparent" }}>
-                <td className="font-mono" style={{ padding: "8px 12px", fontSize: 12, color: "var(--ink-muted)" }}>{t.date}</td>
-                <td style={{ padding: "8px 12px" }}>{t.description}</td>
-                <td style={{ padding: "8px 12px" }}>
-                  {t.is_transfer ? (
-                    <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 20, background: "var(--forest)" + "22", color: "var(--forest)", fontWeight: 500 }}>
-                      ⇄ Transfer
-                    </span>
-                  ) : (
-                    <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 20, background: (categoryColors[t.category] || "#93A398") + "22", color: categoryColors[t.category] || "#93A398" }}>
-                      {t.category}
-                    </span>
-                  )}
-                </td>
-                <td style={{ padding: "8px 12px", fontSize: 12, color: "var(--ink-muted)" }}>{t.account}</td>
-                <td className="font-mono" style={{ padding: "8px 12px", textAlign: "right", color: Number(t.amount) < 0 ? "var(--ink)" : "var(--gold)" }}>
-                  {fmtMoney(t.amount, { forceSign: true })}
-                </td>
-                <td style={{ padding: "8px 12px", textAlign: "right" }}>
-                  <button onClick={() => onDelete(t.id)} style={{ background: "none", border: "none", color: "var(--stamp)", fontSize: 12 }}>✕</button>
-                </td>
-              </tr>
+              <TransactionRow
+                key={t.id}
+                t={t}
+                accounts={accounts}
+                categoryNames={categoryNames}
+                categoryColors={categoryColors}
+                onDelete={onDelete}
+                onUpdateCategory={onUpdateCategory}
+                onConvertToTransfer={onConvertToTransfer}
+              />
             ))}
             {filtered.length === 0 && (
               <tr><td colSpan={6} style={{ padding: 24, textAlign: "center", color: "var(--ink-faint)" }}>No transactions match.</td></tr>
@@ -210,5 +177,78 @@ export default function TransactionsTab({ transactions, accounts, categoryNames,
        </div>
       </div>
     </div>
+  );
+}
+
+function TransactionRow({ t, accounts, categoryNames, categoryColors, onDelete, onUpdateCategory, onConvertToTransfer }) {
+  const [editingCategory, setEditingCategory] = useState(false);
+  const [pickingAccount, setPickingAccount] = useState(false);
+  const [otherAccount, setOtherAccount] = useState("");
+
+  const otherAccounts = accounts.filter((a) => a.name !== t.account);
+
+  const handleCategoryChange = (value) => {
+    if (value === "Transfer") {
+      setEditingCategory(false);
+      setPickingAccount(true);
+      setOtherAccount(otherAccounts[0]?.name || "");
+    } else {
+      onUpdateCategory(t.id, value);
+      setEditingCategory(false);
+    }
+  };
+
+  const confirmTransfer = () => {
+    if (!otherAccount) return;
+    onConvertToTransfer(t, otherAccount);
+    setPickingAccount(false);
+  };
+
+  return (
+    <tr style={{ borderTop: "1px solid var(--line)", background: t.is_transfer ? "var(--bar)" : "transparent" }}>
+      <td className="font-mono" style={{ padding: "8px 12px", fontSize: 12, color: "var(--ink-muted)" }}>{t.date}</td>
+      <td style={{ padding: "8px 12px" }}>{t.description}</td>
+      <td style={{ padding: "8px 12px" }}>
+        {t.is_transfer ? (
+          <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 20, background: "var(--forest)22", color: "var(--forest)", fontWeight: 500 }}>
+            ⇄ Transfer
+          </span>
+        ) : pickingAccount ? (
+          <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
+            <select className="input" style={{ fontSize: 12, padding: "2px 6px" }} value={otherAccount} onChange={(e) => setOtherAccount(e.target.value)}>
+              {otherAccounts.length === 0 && <option value="">No other accounts</option>}
+              {otherAccounts.map((a) => <option key={a.id}>{a.name}</option>)}
+            </select>
+            <button onClick={confirmTransfer} disabled={!otherAccount} style={{ fontSize: 11, background: "var(--forest)", color: "#fff", border: "none", borderRadius: 4, padding: "2px 8px" }}>OK</button>
+            <button onClick={() => setPickingAccount(false)} style={{ fontSize: 11, background: "none", border: "none", color: "var(--ink-muted)" }}>✕</button>
+          </div>
+        ) : editingCategory ? (
+          <select
+            autoFocus
+            className="input"
+            style={{ fontSize: 12, padding: "2px 6px" }}
+            value={t.category}
+            onChange={(e) => handleCategoryChange(e.target.value)}
+            onBlur={() => setEditingCategory(false)}
+          >
+            {[...categoryNames.filter((c) => c !== "Income" || t.category === "Income"), "Transfer"].map((c) => <option key={c}>{c}</option>)}
+          </select>
+        ) : (
+          <button
+            onClick={() => setEditingCategory(true)}
+            style={{ fontSize: 11, padding: "2px 8px", borderRadius: 20, background: (categoryColors[t.category] || "#93A398") + "22", color: categoryColors[t.category] || "#93A398", border: "none", fontWeight: 500 }}
+          >
+            {t.category}
+          </button>
+        )}
+      </td>
+      <td style={{ padding: "8px 12px", fontSize: 12, color: "var(--ink-muted)" }}>{t.account}</td>
+      <td className="font-mono" style={{ padding: "8px 12px", textAlign: "right", color: Number(t.amount) < 0 ? "var(--ink)" : "var(--gold)" }}>
+        {fmtMoney(t.amount, { forceSign: true })}
+      </td>
+      <td style={{ padding: "8px 12px", textAlign: "right" }}>
+        <button onClick={() => onDelete(t.id)} style={{ background: "none", border: "none", color: "var(--stamp)", fontSize: 12 }}>✕</button>
+      </td>
+    </tr>
   );
 }

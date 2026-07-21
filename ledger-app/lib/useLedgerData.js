@@ -96,17 +96,24 @@ export function useLedgerData() {
   // A transfer writes two linked rows — money leaving one account and
   // arriving in another — both flagged so they're excluded from spending
   // and income totals (it's not new spending or new income, just your own
-  // money moving between your own accounts).
-  const addTransfer = async ({ fromAccount, toAccount, amount, date, note }) => {
+  // money moving between your own accounts). `amount` is signed from the
+  // perspective of `account`: negative means money left this account,
+  // positive means money arrived here — direction is derived from that,
+  // so nothing else needs to separately track "from vs to."
+  const addTransfer = async ({ account, otherAccount, amount, date, note }) => {
     const groupId = crypto.randomUUID();
     const label = note?.trim() ? note.trim() : "Transfer";
+    const magnitude = Math.abs(amount);
+    const outgoing = amount < 0;
+    const fromAccount = outgoing ? account : otherAccount;
+    const toAccount = outgoing ? otherAccount : account;
     const rows = [
       {
         user_id: user.id,
         date,
         description: `${label} to ${toAccount}`,
         category: "Transfer",
-        amount: -Math.abs(amount),
+        amount: -magnitude,
         account: fromAccount,
         is_transfer: true,
         transfer_group_id: groupId,
@@ -116,13 +123,33 @@ export function useLedgerData() {
         date,
         description: `${label} from ${fromAccount}`,
         category: "Transfer",
-        amount: Math.abs(amount),
+        amount: magnitude,
         account: toAccount,
         is_transfer: true,
         transfer_group_id: groupId,
       },
     ];
     const { error } = await supabase.from("transactions").insert(rows);
+    if (error) setError(error.message); else loadAll();
+  };
+
+  // Turns an already-imported or manually-added transaction into a proper
+  // linked transfer — e.g. reclassifying an imported "credit card payment"
+  // row. Removes the original single row and creates the linked pair in
+  // its place, using the original date/amount/description.
+  const convertTransactionToTransfer = async (transaction, otherAccount) => {
+    await supabase.from("transactions").delete().eq("id", transaction.id);
+    await addTransfer({
+      account: transaction.account,
+      otherAccount,
+      amount: Number(transaction.amount),
+      date: transaction.date,
+      note: transaction.description,
+    });
+  };
+
+  const updateTransactionCategory = async (id, category) => {
+    const { error } = await supabase.from("transactions").update({ category }).eq("id", id);
     if (error) setError(error.message); else loadAll();
   };
 
@@ -203,7 +230,7 @@ export function useLedgerData() {
     accounts, transactions, budgets, categoryNames, categoryColors,
     goals, assets, liabilities,
     addAccount, updateAccount, deleteAccount,
-    addTransaction, addTransactions, addTransfer, deleteTransaction,
+    addTransaction, addTransactions, addTransfer, convertTransactionToTransfer, updateTransactionCategory, deleteTransaction,
     setBudgetLimit,
     addCategory,
     addGoal, contributeToGoal, deleteGoal,

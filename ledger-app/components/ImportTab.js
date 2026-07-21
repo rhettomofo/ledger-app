@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import Papa from "papaparse";
 import { fmtMoney, guessCategory, findLikelyDuplicate, findField, COLUMN_ALIASES, BANK_CATEGORY_MAP } from "@/lib/constants";
 
-export default function ImportTab({ transactions, accounts, categoryNames, categoryColors, onImport }) {
+export default function ImportTab({ transactions, accounts, categoryNames, categoryColors, onImport, onAddTransfer }) {
   const [rows, setRows] = useState(null);
   const [fileName, setFileName] = useState("");
   const [error, setError] = useState("");
@@ -62,6 +62,7 @@ export default function ImportTab({ transactions, accounts, categoryNames, categ
               amount,
               category,
               account: targetAccount,
+              otherAccount: "",
             };
           });
 
@@ -90,6 +91,7 @@ export default function ImportTab({ transactions, accounts, categoryNames, categ
   };
 
   const updateRowCategory = (idx, cat) => setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, category: cat } : r)));
+  const updateRowOtherAccount = (idx, acc) => setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, otherAccount: acc } : r)));
   const removeRow = (idx) => setRows((prev) => prev.filter((_, i) => i !== idx));
   const toggleExclude = (idx) => setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, excluded: !r.excluded } : r)));
   const excludeAllFlagged = () => setRows((prev) => prev.map((r) => (r.isDuplicate ? { ...r, excluded: true } : r)));
@@ -99,10 +101,29 @@ export default function ImportTab({ transactions, accounts, categoryNames, categ
 
   const confirmImport = async () => {
     setBusy(true);
-    const toImport = rows.filter((r) => !r.excluded).map(({ isDuplicate, duplicateOf, excluded, ...r }) => r);
-    const { error } = await onImport(toImport);
+    const included = rows.filter((r) => !r.excluded);
+    const transferRows = included.filter((r) => r.category === "Transfer");
+    const normalRows = included.filter((r) => r.category !== "Transfer");
+
+    const missingAccount = transferRows.find((r) => !r.otherAccount);
+    if (missingAccount) {
+      setError(`Pick the other account for the transfer row "${missingAccount.description}" before importing.`);
+      setBusy(false);
+      return;
+    }
+
+    let hadError = false;
+    if (normalRows.length > 0) {
+      const toImport = normalRows.map(({ isDuplicate, duplicateOf, excluded, otherAccount, ...r }) => r);
+      const { error } = await onImport(toImport);
+      if (error) hadError = true;
+    }
+    for (const r of transferRows) {
+      await onAddTransfer({ account: r.account, otherAccount: r.otherAccount, amount: r.amount, date: r.date, note: r.description });
+    }
+
     setBusy(false);
-    if (!error) {
+    if (!hadError) {
       setRows(null);
       setFileName("");
       if (inputRef.current) inputRef.current.value = "";
@@ -218,12 +239,23 @@ export default function ImportTab({ transactions, accounts, categoryNames, categ
                     <td style={{ padding: "8px 12px" }}>
                       <select
                         className="badge"
-                        style={{ border: "none", background: (categoryColors[r.category] || "#93A398") + "22", color: categoryColors[r.category] || "#93A398" }}
+                        style={{ border: "none", background: (r.category === "Transfer" ? "var(--forest)" : (categoryColors[r.category] || "#93A398")) + "22", color: r.category === "Transfer" ? "var(--forest)" : (categoryColors[r.category] || "#93A398") }}
                         value={r.category}
                         onChange={(e) => updateRowCategory(i, e.target.value)}
                       >
-                        {categoryNames.map((c) => <option key={c} value={c}>{c}</option>)}
+                        {[...categoryNames, "Transfer"].map((c) => <option key={c} value={c}>{c}</option>)}
                       </select>
+                      {r.category === "Transfer" && (
+                        <select
+                          className="input"
+                          style={{ display: "block", marginTop: 4, fontSize: 11, padding: "2px 6px" }}
+                          value={r.otherAccount}
+                          onChange={(e) => updateRowOtherAccount(i, e.target.value)}
+                        >
+                          <option value="">With which account?</option>
+                          {accounts.filter((a) => a.name !== r.account).map((a) => <option key={a.id} value={a.name}>{a.name}</option>)}
+                        </select>
+                      )}
                     </td>
                     <td className="font-mono" style={{ padding: "8px 12px", textAlign: "right", color: r.amount < 0 ? "var(--ink)" : "var(--gold)" }}>
                       {fmtMoney(r.amount, { forceSign: true })}

@@ -76,6 +76,8 @@ export default function DashboardPage() {
                 onAdd={data.addTransaction}
                 onAddTransfer={data.addTransfer}
                 onDelete={data.deleteTransaction}
+                onUpdateCategory={data.updateTransactionCategory}
+                onConvertToTransfer={data.convertTransactionToTransfer}
               />
             )}
             {tab === "budgets" && (
@@ -94,6 +96,7 @@ export default function DashboardPage() {
                 categoryNames={data.categoryNames}
                 categoryColors={data.categoryColors}
                 onImport={data.addTransactions}
+                onAddTransfer={data.addTransfer}
               />
             )}
             {tab === "goals" && (
