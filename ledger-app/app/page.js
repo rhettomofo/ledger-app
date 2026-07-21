@@ -113,9 +113,12 @@ export default function DashboardPage() {
                 budgets={data.budgets}
                 categoryNames={data.categoryNames}
                 categoryColors={data.categoryColors}
+                categories={data.categories}
                 onSetLimit={data.setBudgetLimit}
                 onSelectMonthCategory={goToMonth}
                 onAddCategory={data.addCategory}
+                onUpdateCategoryColor={data.updateCategoryColor}
+                onRenameCategory={data.renameCategory}
               />
             )}
             {tab === "import" && (

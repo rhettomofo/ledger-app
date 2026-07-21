@@ -6,13 +6,16 @@ import {
 } from "recharts";
 import { fmtMoney, monthKey, NEW_CATEGORY_COLOR_CHOICES } from "@/lib/constants";
 
-export default function BudgetsTab({ transactions, budgets, categoryNames, categoryColors, onSetLimit, onSelectMonthCategory, onAddCategory }) {
+export default function BudgetsTab({ transactions, budgets, categoryNames, categoryColors, categories, onSetLimit, onSelectMonthCategory, onAddCategory, onUpdateCategoryColor, onRenameCategory }) {
   const [editing, setEditing] = useState(null);
   const [draft, setDraft] = useState("");
   const [expandedCategory, setExpandedCategory] = useState(null);
   const [showNewCategory, setShowNewCategory] = useState(false);
   const [newCatName, setNewCatName] = useState("");
   const [newCatColor, setNewCatColor] = useState(NEW_CATEGORY_COLOR_CHOICES[0]);
+  const [editingMeta, setEditingMeta] = useState(null);
+  const [editName, setEditName] = useState("");
+  const [editColor, setEditColor] = useState(NEW_CATEGORY_COLOR_CHOICES[0]);
 
   const nonTransfer = transactions.filter((t) => !t.is_transfer);
 
@@ -34,6 +37,22 @@ export default function BudgetsTab({ transactions, budgets, categoryNames, categ
     const val = parseFloat(draft);
     if (!Number.isNaN(val) && val >= 0) onSetLimit(cat, val);
     setEditing(null);
+  };
+
+  const isCustomCategory = (cat) => categories.some((c) => c.name === cat);
+  const startEditMeta = (cat) => {
+    setEditingMeta(cat);
+    setEditName(cat);
+    setEditColor(categoryColors[cat] || NEW_CATEGORY_COLOR_CHOICES[0]);
+  };
+  const saveEditMeta = (cat) => {
+    const custom = categories.find((c) => c.name === cat);
+    if (custom && editName.trim() && editName.trim() !== cat) {
+      onRenameCategory(custom, editName.trim(), editColor);
+    } else {
+      onUpdateCategoryColor(cat, editColor);
+    }
+    setEditingMeta(null);
   };
 
   const categoryTrend = (cat) => {
@@ -116,6 +135,12 @@ export default function BudgetsTab({ transactions, budgets, categoryNames, categ
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <span style={{ width: 9, height: 9, borderRadius: 9, background: categoryColors[cat] || "#93A398" }} />
                   <span style={{ fontWeight: 500, fontSize: 14 }}>{cat}</span>
+                  <button
+                    onClick={() => startEditMeta(cat)}
+                    style={{ background: "none", border: "none", color: "var(--ink-faint)", fontSize: 11, padding: 0, textDecoration: "underline" }}
+                  >
+                    Edit
+                  </button>
                 </div>
                 <div className="font-mono" style={{ fontSize: 13 }}>
                   <button
@@ -142,6 +167,45 @@ export default function BudgetsTab({ transactions, budgets, categoryNames, categ
                   )}
                 </div>
               </div>
+
+              {editingMeta === cat && (
+                <div style={{ background: "var(--paper)", borderRadius: 6, padding: 10, marginBottom: 10 }}>
+                  <label style={{ fontSize: 12, display: "block", marginBottom: 8 }}>
+                    Name
+                    <input
+                      className="input"
+                      style={{ display: "block", width: "100%", marginTop: 3 }}
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      disabled={!isCustomCategory(cat)}
+                    />
+                    {!isCustomCategory(cat) && (
+                      <span style={{ fontSize: 10, color: "var(--ink-faint)" }}>
+                        Built-in categories can&apos;t be renamed, but you can change the color.
+                      </span>
+                    )}
+                  </label>
+                  <span style={{ fontSize: 12, fontWeight: 500, display: "block", marginBottom: 6 }}>Color</span>
+                  <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginBottom: 10 }}>
+                    {NEW_CATEGORY_COLOR_CHOICES.map((c) => (
+                      <button
+                        key={c}
+                        onClick={() => setEditColor(c)}
+                        style={{
+                          width: 18, height: 18, borderRadius: "50%", background: c,
+                          border: editColor === c ? "2px solid var(--ink)" : "2px solid transparent",
+                          boxShadow: editColor === c ? "0 0 0 2px var(--paper-raised)" : "none",
+                        }}
+                        aria-label={c}
+                      />
+                    ))}
+                  </div>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button onClick={() => saveEditMeta(cat)} className="btn-primary" style={{ padding: "5px 10px", fontSize: 12 }}>Save</button>
+                    <button onClick={() => setEditingMeta(null)} style={{ background: "none", border: "none", color: "var(--ink-muted)", fontSize: 12 }}>Cancel</button>
+                  </div>
+                </div>
+              )}
               <div style={{ height: 10, borderRadius: 20, background: "var(--bar)", overflow: "hidden" }}>
                 <div style={{ height: "100%", width: `${Math.min(100, pct)}%`, background: over ? "var(--stamp)" : pct > 75 ? "var(--gold)" : "var(--forest)" }} />
               </div>

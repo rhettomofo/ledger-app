@@ -205,6 +205,30 @@ export function useLedgerData() {
     if (error) setError(error.message); else loadAll();
   };
 
+  // Recolors any category — including a built-in one like "Groceries" —
+  // by storing (or updating) an entry for it in the categories table.
+  const updateCategoryColor = async (name, color) => {
+    const { error } = await supabase
+      .from("categories")
+      .upsert({ user_id: user.id, name, color }, { onConflict: "user_id,name" });
+    if (error) setError(error.message); else loadAll();
+  };
+
+  // Renaming only applies to categories you created yourself — the
+  // built-in ones (Groceries, Dining, etc.) aren't stored as real rows,
+  // so there's nothing in the database to safely rename. This cascades
+  // the new name across every place the old name is referenced.
+  const renameCategory = async (categoryRow, newName, color) => {
+    const oldName = categoryRow.name;
+    if (newName !== oldName) {
+      await supabase.from("transactions").update({ category: newName }).eq("category", oldName).eq("user_id", user.id);
+      await supabase.from("budgets").update({ category: newName }).eq("category", oldName).eq("user_id", user.id);
+      await supabase.from("merchant_rules").update({ category: newName }).eq("category", oldName).eq("user_id", user.id);
+    }
+    const { error } = await supabase.from("categories").update({ name: newName, color }).eq("id", categoryRow.id);
+    if (error) setError(error.message); else loadAll();
+  };
+
   // ---- Savings Goals ----
   const addGoal = async (goal) => {
     const { error } = await supabase.from("goals").insert({ ...goal, user_id: user.id });
@@ -252,12 +276,12 @@ export function useLedgerData() {
 
   return {
     loading, initialized, error, setError,
-    accounts, transactions, budgets, categoryNames, categoryColors,
+    accounts, transactions, budgets, categoryNames, categoryColors, categories,
     goals, assets, liabilities, merchantRules,
     addAccount, updateAccount, deleteAccount,
     addTransaction, addTransactions, addTransfer, convertTransactionToTransfer, updateTransactionCategory, deleteTransaction,
     setBudgetLimit,
-    addCategory,
+    addCategory, updateCategoryColor, renameCategory,
     learnMerchantRule,
     addGoal, contributeToGoal, deleteGoal,
     addAsset, updateAssetValue, deleteAsset,

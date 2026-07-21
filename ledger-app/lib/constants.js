@@ -23,6 +23,8 @@ export const ACCOUNT_TYPES = ["Checking", "Savings", "Credit Card", "Cash", "Oth
 export const NEW_CATEGORY_COLOR_CHOICES = [
   "#1E4D3B", "#A9821F", "#4A6FA5", "#B03A2E", "#8C5E9E",
   "#3E7C7C", "#C9782F", "#5C6F97", "#2F855A", "#6B5B3E",
+  "#B5567A", "#4F8A3D", "#8A6D3F", "#3F6B8A", "#A15C9E",
+  "#5E8A6D", "#C2555C", "#7A6BAF", "#A08A3F", "#4A9CA6",
 ];
 
 export const GOAL_ICON_NAMES = ["Target", "Home", "Car", "Sparkles", "Landmark"];
