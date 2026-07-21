@@ -48,15 +48,15 @@ export default function BudgetsTab({ transactions, budgets, categoryNames, categ
     <div>
       <h1 className="font-display" style={{ fontSize: 24, marginBottom: 4 }}>Budgets</h1>
       <p style={{ color: "var(--ink-muted)", fontSize: 14, marginTop: 0, marginBottom: 20 }}>
-        Monthly limits by category — click a limit to edit, or view a category&apos;s trend over time
+        Click a limit to edit it, click the spent amount to see this month&apos;s transactions in that category, or view a category&apos;s trend over time
       </p>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 12 }}>
         {categoriesWithBudgets.map((cat) => {
           const spent = spendByCategory[cat] || 0;
           const limit = budgetMap[cat] || 0;
-          const pct = limit > 0 ? Math.min(150, (spent / limit) * 100) : 0;
-          const over = limit > 0 && spent > limit;
+          const pct = limit > 0 ? Math.min(150, (spent / limit) * 100) : (spent > 0 ? 100 : 0);
+          const over = limit > 0 ? spent > limit : spent > 0;
           const expanded = expandedCategory === cat;
           const trend = expanded ? categoryTrend(cat) : null;
 
@@ -68,7 +68,12 @@ export default function BudgetsTab({ transactions, budgets, categoryNames, categ
                   <span style={{ fontWeight: 500, fontSize: 14 }}>{cat}</span>
                 </div>
                 <div className="font-mono" style={{ fontSize: 13 }}>
-                  <span style={{ color: over ? "var(--stamp)" : "var(--ink)" }}>{fmtMoney(spent)}</span>
+                  <button
+                    onClick={() => onSelectMonthCategory(currentMonthKey, { category: cat })}
+                    style={{ background: "none", border: "none", padding: 0, fontFamily: "inherit", fontSize: "inherit", color: over ? "var(--stamp)" : "var(--ink)", textDecoration: "underline dotted", cursor: "pointer" }}
+                  >
+                    {fmtMoney(spent)}
+                  </button>
                   <span style={{ color: "var(--ink-faint)" }}> / </span>
                   {editing === cat ? (
                     <input
@@ -106,22 +111,24 @@ export default function BudgetsTab({ transactions, budgets, categoryNames, categ
                 <div style={{ marginTop: 8 }}>
                   <div style={{ height: 150, cursor: "pointer" }}>
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={trend}
-                        onClick={(state) => {
-                          if (state && state.activePayload && state.activePayload.length) {
-                            onSelectMonthCategory(state.activePayload[0].payload.key, { category: cat });
-                          }
-                        }}
-                      >
+                      <BarChart data={trend}>
                         <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" vertical={false} />
-                        <XAxis dataKey="month" tick={{ fontSize: 11, fill: "var(--ink-muted)" }} axisLine={{ stroke: "var(--line)" }} tickLine={false} />
+                        <XAxis dataKey="month" interval={0} tick={{ fontSize: 11, fill: "var(--ink-muted)" }} axisLine={{ stroke: "var(--line)" }} tickLine={false} />
                         <YAxis tick={{ fontSize: 10, fill: "var(--ink-muted)" }} axisLine={false} tickLine={false} width={40} tickFormatter={(v) => `$${v}`} />
                         <Tooltip formatter={(v) => fmtMoney(v)} contentStyle={{ fontFamily: "IBM Plex Mono", fontSize: 12, border: "1px solid var(--line)", borderRadius: 6 }} />
                         {limit > 0 && (
                           <ReferenceLine y={limit} stroke="var(--stamp)" strokeDasharray="4 4" label={{ value: "Limit", fontSize: 10, fill: "var(--stamp)", position: "insideTopRight" }} />
                         )}
-                        <Bar dataKey="spent" radius={[3, 3, 0, 0]}>
+                        <Bar
+                          dataKey="spent"
+                          radius={[3, 3, 0, 0]}
+                          style={{ cursor: "pointer" }}
+                          onClick={(data, index, event) => {
+                            event?.stopPropagation?.();
+                            const row = data.payload || data;
+                            onSelectMonthCategory(row.key, { category: cat });
+                          }}
+                        >
                           {trend.map((d, i) => (
                             <Cell key={i} fill={limit > 0 && d.spent > limit ? "var(--stamp)" : categoryColors[cat] || "var(--forest)"} />
                           ))}
