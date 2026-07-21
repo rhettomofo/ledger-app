@@ -43,10 +43,10 @@ export default function DashboardPage() {
   // pre-filtered to that month. Cleared once Transactions has read it, so a
   // normal nav-click into Transactions afterward isn't stuck on an old filter.
   const [monthJump, setMonthJump] = useState(null);
-  const goToMonth = (mk) => {
+  const goToMonth = (mk, opts = {}) => {
     const [y, m] = mk.split("-").map(Number);
     const toISO = (d) => d.toISOString().slice(0, 10);
-    setMonthJump({ from: toISO(new Date(y, m - 1, 1)), to: toISO(new Date(y, m, 0)) });
+    setMonthJump({ from: toISO(new Date(y, m - 1, 1)), to: toISO(new Date(y, m, 0)), category: opts.category || null, type: opts.type || null });
     setTab("transactions");
   };
 
@@ -113,6 +113,7 @@ export default function DashboardPage() {
                 categoryNames={data.categoryNames}
                 categoryColors={data.categoryColors}
                 onSetLimit={data.setBudgetLimit}
+                onSelectMonthCategory={goToMonth}
               />
             )}
             {tab === "import" && (

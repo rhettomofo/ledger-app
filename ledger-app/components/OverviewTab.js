@@ -42,12 +42,6 @@ export default function OverviewTab({ transactions, budgets, categoryColors, net
   const totalPie = pieData.reduce((s, d) => s + d.value, 0);
   const sortedPie = [...pieData].sort((a, b) => b.value - a.value);
 
-  const handleBarClick = (state) => {
-    if (state && state.activePayload && state.activePayload.length) {
-      onSelectMonth(state.activePayload[0].payload.key);
-    }
-  };
-
   return (
     <div>
       <h1 className="font-display" style={{ fontSize: 24, marginBottom: 4 }}>Overview</h1>
@@ -76,21 +70,39 @@ export default function OverviewTab({ transactions, budgets, categoryColors, net
         <div className="card" style={{ gridColumn: "span 3" }}>
           <h3 className="font-display" style={{ fontSize: 16, marginTop: 0, marginBottom: 2 }}>Income vs. spending</h3>
           <p style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 0, marginBottom: 12 }}>
-            Last 6 months — click a month to see its transactions
+            Last 6 months — click a month name for all its transactions, or click a bar to filter by income or spending
           </p>
           {trendData.length === 0 ? (
             <EmptyState text="No transactions yet." />
           ) : (
-            <div style={{ height: 240, cursor: "pointer" }}>
+            <div style={{ height: 240 }}>
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={trendData} barGap={4} onClick={handleBarClick}>
+                <BarChart data={trendData} barGap={4}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" vertical={false} />
-                  <XAxis dataKey="month" tick={{ fontSize: 12, fill: "var(--ink-muted)" }} axisLine={{ stroke: "var(--line)" }} tickLine={false} />
+                  <XAxis
+                    dataKey="month"
+                    axisLine={{ stroke: "var(--line)" }}
+                    tickLine={false}
+                    interval={0}
+                    tick={<MonthTick data={trendData} onClick={(mk) => onSelectMonth(mk)} />}
+                  />
                   <YAxis tick={{ fontSize: 11, fill: "var(--ink-muted)" }} axisLine={false} tickLine={false} width={48} tickFormatter={(v) => `$${v >= 1000 ? `${Math.round(v / 1000)}k` : v}`} />
                   <Tooltip formatter={(v) => fmtMoney(v)} contentStyle={{ fontFamily: "IBM Plex Mono", fontSize: 12, border: "1px solid var(--line)", borderRadius: 6 }} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Bar dataKey="Income" fill="var(--gold)" radius={[3, 3, 0, 0]} />
-                  <Bar dataKey="Spending" fill="var(--forest)" radius={[3, 3, 0, 0]} />
+                  <Bar
+                    dataKey="Income"
+                    fill="var(--gold)"
+                    radius={[3, 3, 0, 0]}
+                    style={{ cursor: "pointer" }}
+                    onClick={(data, index, event) => { event?.stopPropagation?.(); onSelectMonth((data.payload || data).key, { type: "income" }); }}
+                  />
+                  <Bar
+                    dataKey="Spending"
+                    fill="var(--forest)"
+                    radius={[3, 3, 0, 0]}
+                    style={{ cursor: "pointer" }}
+                    onClick={(data, index, event) => { event?.stopPropagation?.(); onSelectMonth((data.payload || data).key, { type: "expense" }); }}
+                  />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -183,5 +195,22 @@ function EmptyState({ text }) {
     <div style={{ height: 200, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--ink-faint)", fontSize: 13 }}>
       {text}
     </div>
+  );
+}
+
+function MonthTick({ x, y, payload, data, onClick }) {
+  const row = data.find((d) => d.month === payload.value);
+  return (
+    <text
+      x={x}
+      y={y + 12}
+      textAnchor="middle"
+      fontSize={12}
+      fill="var(--forest)"
+      style={{ cursor: "pointer", textDecoration: "underline", textDecorationStyle: "dotted" }}
+      onClick={() => row && onClick(row.key)}
+    >
+      {payload.value}
+    </text>
   );
 }

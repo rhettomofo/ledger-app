@@ -50,6 +50,8 @@ export default function TransactionsTab({
   // accounts is already ordered oldest-first, so accounts[0] is whichever
   // account was created first — used as the default filter.
   const [accountFilter, setAccountFilter] = useState(monthJump ? "All" : (accounts[0]?.name || "All"));
+  const [categoryFilter, setCategoryFilter] = useState(monthJump?.category || "All");
+  const [typeFilter, setTypeFilter] = useState(monthJump?.type || "All");
   const [datePreset, setDatePreset] = useState(monthJump ? "custom" : "thisMonth");
   const [dateFrom, setDateFrom] = useState(monthJump ? monthJump.from : firstOfThisMonth());
   const [dateTo, setDateTo] = useState(monthJump ? monthJump.to : todayStr());
@@ -87,9 +89,14 @@ export default function TransactionsTab({
     const q = query.trim().toLowerCase();
     const matchesQuery = !q || t.description.toLowerCase().includes(q) || String(t.amount).includes(q);
     const matchesAccount = accountFilter === "All" || t.account === accountFilter;
+    const matchesCategory = categoryFilter === "All" || t.category === categoryFilter;
+    const matchesType =
+      typeFilter === "All" ? true :
+      typeFilter === "income" ? (!t.is_transfer && Number(t.amount) > 0) :
+      (!t.is_transfer && Number(t.amount) < 0);
     const matchesFrom = !dateFrom || t.date >= dateFrom;
     const matchesTo = !dateTo || t.date <= dateTo;
-    return matchesQuery && matchesAccount && matchesFrom && matchesTo;
+    return matchesQuery && matchesAccount && matchesCategory && matchesType && matchesFrom && matchesTo;
   });
 
   const submit = (e) => {
@@ -218,6 +225,21 @@ export default function TransactionsTab({
           <select className="input" style={{ display: "block", marginTop: 4 }} value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)}>
             <option value="All">All accounts</option>
             {accounts.map((a) => <option key={a.id}>{a.name}</option>)}
+          </select>
+        </label>
+        <label style={{ fontSize: 13 }}>
+          Category
+          <select className="input" style={{ display: "block", marginTop: 4 }} value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}>
+            <option value="All">All categories</option>
+            {[...categoryNames, "Transfer"].map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </label>
+        <label style={{ fontSize: 13 }}>
+          Type
+          <select className="input" style={{ display: "block", marginTop: 4 }} value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+            <option value="All">Income & expense</option>
+            <option value="income">Income only</option>
+            <option value="expense">Expense only</option>
           </select>
         </label>
         <label style={{ fontSize: 13 }}>

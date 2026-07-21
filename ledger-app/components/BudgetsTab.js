@@ -1,15 +1,21 @@
 "use client";
 
 import { useState } from "react";
+import {
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Cell,
+} from "recharts";
 import { fmtMoney, monthKey } from "@/lib/constants";
 
-export default function BudgetsTab({ transactions, budgets, categoryNames, categoryColors, onSetLimit }) {
+export default function BudgetsTab({ transactions, budgets, categoryNames, categoryColors, onSetLimit, onSelectMonthCategory }) {
   const [editing, setEditing] = useState(null);
   const [draft, setDraft] = useState("");
+  const [expandedCategory, setExpandedCategory] = useState(null);
+
+  const nonTransfer = transactions.filter((t) => !t.is_transfer);
 
   const now = new Date();
   const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const currentTx = transactions.filter((t) => monthKey(t.date) === currentMonthKey && !t.is_transfer);
+  const currentTx = nonTransfer.filter((t) => monthKey(t.date) === currentMonthKey);
 
   const spendByCategory = {};
   currentTx.forEach((t) => {
@@ -27,17 +33,32 @@ export default function BudgetsTab({ transactions, budgets, categoryNames, categ
     setEditing(null);
   };
 
+  const categoryTrend = (cat) => {
+    const monthKeys = Array.from(new Set(nonTransfer.map((t) => monthKey(t.date)))).sort().slice(-6);
+    return monthKeys.map((mk) => {
+      const spend = nonTransfer
+        .filter((t) => monthKey(t.date) === mk && t.category === cat && Number(t.amount) < 0)
+        .reduce((s, t) => s + Math.abs(Number(t.amount)), 0);
+      const label = new Date(mk + "-01T00:00:00").toLocaleDateString("en-US", { month: "short" });
+      return { key: mk, month: label, spent: Math.round(spend) };
+    });
+  };
+
   return (
     <div>
       <h1 className="font-display" style={{ fontSize: 24, marginBottom: 4 }}>Budgets</h1>
-      <p style={{ color: "var(--ink-muted)", fontSize: 14, marginTop: 0, marginBottom: 20 }}>Monthly limits by category — click a limit to edit</p>
+      <p style={{ color: "var(--ink-muted)", fontSize: 14, marginTop: 0, marginBottom: 20 }}>
+        Monthly limits by category — click a limit to edit, or view a category&apos;s trend over time
+      </p>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 12 }}>
         {categoriesWithBudgets.map((cat) => {
           const spent = spendByCategory[cat] || 0;
           const limit = budgetMap[cat] || 0;
           const pct = limit > 0 ? Math.min(150, (spent / limit) * 100) : 0;
           const over = limit > 0 && spent > limit;
+          const expanded = expandedCategory === cat;
+          const trend = expanded ? categoryTrend(cat) : null;
 
           return (
             <div key={cat} className="card">
@@ -73,6 +94,44 @@ export default function BudgetsTab({ transactions, budgets, categoryNames, categ
                 <span>{Math.round(pct)}% used</span>
                 <span>{fmtMoney(Math.max(0, limit - spent))} left</span>
               </div>
+
+              <button
+                onClick={() => setExpandedCategory(expanded ? null : cat)}
+                style={{ background: "none", border: "none", color: "var(--forest)", fontSize: 12, fontWeight: 500, marginTop: 8, padding: 0 }}
+              >
+                {expanded ? "Hide trend" : "View trend"}
+              </button>
+
+              {expanded && (
+                <div style={{ marginTop: 8 }}>
+                  <div style={{ height: 150, cursor: "pointer" }}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={trend}
+                        onClick={(state) => {
+                          if (state && state.activePayload && state.activePayload.length) {
+                            onSelectMonthCategory(state.activePayload[0].payload.key, { category: cat });
+                          }
+                        }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--line)" vertical={false} />
+                        <XAxis dataKey="month" tick={{ fontSize: 11, fill: "var(--ink-muted)" }} axisLine={{ stroke: "var(--line)" }} tickLine={false} />
+                        <YAxis tick={{ fontSize: 10, fill: "var(--ink-muted)" }} axisLine={false} tickLine={false} width={40} tickFormatter={(v) => `$${v}`} />
+                        <Tooltip formatter={(v) => fmtMoney(v)} contentStyle={{ fontFamily: "IBM Plex Mono", fontSize: 12, border: "1px solid var(--line)", borderRadius: 6 }} />
+                        {limit > 0 && (
+                          <ReferenceLine y={limit} stroke="var(--stamp)" strokeDasharray="4 4" label={{ value: "Limit", fontSize: 10, fill: "var(--stamp)", position: "insideTopRight" }} />
+                        )}
+                        <Bar dataKey="spent" radius={[3, 3, 0, 0]}>
+                          {trend.map((d, i) => (
+                            <Cell key={i} fill={limit > 0 && d.spent > limit ? "var(--stamp)" : categoryColors[cat] || "var(--forest)"} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                  <p style={{ fontSize: 10, color: "var(--ink-faint)", marginTop: 2 }}>Click a month to see those transactions</p>
+                </div>
+              )}
             </div>
           );
         })}
