@@ -20,6 +20,11 @@ export const CATEGORY_COLORS = {
 
 export const ACCOUNT_TYPES = ["Checking", "Savings", "Credit Card", "Cash", "Other"];
 
+export const NEW_CATEGORY_COLOR_CHOICES = [
+  "#1E4D3B", "#A9821F", "#4A6FA5", "#B03A2E", "#8C5E9E",
+  "#3E7C7C", "#C9782F", "#5C6F97", "#2F855A", "#6B5B3E",
+];
+
 export const GOAL_ICON_NAMES = ["Target", "Home", "Car", "Sparkles", "Landmark"];
 
 export const ASSET_CATEGORIES = ["Real Estate", "Vehicle", "Retirement", "Investment", "Cash", "Other"];

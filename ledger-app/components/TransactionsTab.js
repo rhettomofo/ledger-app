@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fmtMoney } from "@/lib/constants";
+import { fmtMoney, NEW_CATEGORY_COLOR_CHOICES } from "@/lib/constants";
 
 function firstOfThisMonth() {
   const now = new Date();
@@ -42,7 +42,7 @@ const DATE_PRESETS = {
 
 export default function TransactionsTab({
   transactions, accounts, categoryNames, categoryColors,
-  onAdd, onAddTransfer, onDelete, onUpdateCategory, onConvertToTransfer,
+  onAdd, onAddTransfer, onDelete, onUpdateCategory, onConvertToTransfer, onAddCategory,
   monthJump, onMonthJumpConsumed,
 }) {
   const [showForm, setShowForm] = useState(false);
@@ -75,6 +75,9 @@ export default function TransactionsTab({
   });
 
   const otherAccountsForForm = accounts.filter((a) => a.name !== form.account);
+  const [showNewCategory, setShowNewCategory] = useState(false);
+  const [newCatName, setNewCatName] = useState("");
+  const [newCatColor, setNewCatColor] = useState(NEW_CATEGORY_COLOR_CHOICES[0]);
 
   const applyPreset = (key) => {
     setDatePreset(key);
@@ -173,10 +176,69 @@ export default function TransactionsTab({
           </label>
           <label style={{ fontSize: 13 }}>
             Category
-            <select className="input" style={{ display: "block", marginTop: 4 }} value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}>
+            <select
+              className="input"
+              style={{ display: "block", marginTop: 4 }}
+              value={form.category}
+              onChange={(e) => {
+                if (e.target.value === "__new__") { setShowNewCategory(true); return; }
+                setForm((f) => ({ ...f, category: e.target.value }));
+              }}
+            >
               {categoryOptionsFor(form.type).map((c) => <option key={c}>{c}</option>)}
+              <option value="__new__">+ New category…</option>
             </select>
           </label>
+
+          {showNewCategory && (
+            <div className="card" style={{ width: "100%", padding: 12 }}>
+              <label style={{ fontSize: 13, display: "block", marginBottom: 8 }}>
+                New category name
+                <input
+                  autoFocus
+                  className="input"
+                  style={{ display: "block", width: "100%", marginTop: 4 }}
+                  value={newCatName}
+                  onChange={(e) => setNewCatName(e.target.value)}
+                  placeholder="e.g. Pet Care"
+                />
+              </label>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
+                {NEW_CATEGORY_COLOR_CHOICES.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setNewCatColor(c)}
+                    style={{
+                      width: 20, height: 20, borderRadius: "50%", background: c,
+                      border: newCatColor === c ? "2px solid var(--ink)" : "2px solid transparent",
+                      boxShadow: newCatColor === c ? "0 0 0 2px var(--paper-raised)" : "none",
+                    }}
+                    aria-label={c}
+                  />
+                ))}
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  style={{ padding: "6px 12px", fontSize: 13 }}
+                  onClick={() => {
+                    if (!newCatName.trim()) return;
+                    onAddCategory(newCatName.trim(), newCatColor);
+                    setForm((f) => ({ ...f, category: newCatName.trim() }));
+                    setNewCatName("");
+                    setShowNewCategory(false);
+                  }}
+                >
+                  Create category
+                </button>
+                <button type="button" onClick={() => setShowNewCategory(false)} style={{ background: "none", border: "none", color: "var(--ink-muted)", fontSize: 13 }}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
           <label style={{ fontSize: 13 }}>
             Account
             <select className="input" style={{ display: "block", marginTop: 4 }} value={form.account} onChange={(e) => setForm((f) => ({ ...f, account: e.target.value, otherAccount: "" }))}>

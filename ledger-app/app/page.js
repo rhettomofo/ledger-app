@@ -102,6 +102,7 @@ export default function DashboardPage() {
                 onDelete={data.deleteTransaction}
                 onUpdateCategory={data.updateTransactionCategory}
                 onConvertToTransfer={data.convertTransactionToTransfer}
+                onAddCategory={data.addCategory}
                 monthJump={monthJump}
                 onMonthJumpConsumed={() => setMonthJump(null)}
               />
@@ -114,6 +115,7 @@ export default function DashboardPage() {
                 categoryColors={data.categoryColors}
                 onSetLimit={data.setBudgetLimit}
                 onSelectMonthCategory={goToMonth}
+                onAddCategory={data.addCategory}
               />
             )}
             {tab === "import" && (

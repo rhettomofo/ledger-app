@@ -4,12 +4,15 @@ import { useState } from "react";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, Cell,
 } from "recharts";
-import { fmtMoney, monthKey } from "@/lib/constants";
+import { fmtMoney, monthKey, NEW_CATEGORY_COLOR_CHOICES } from "@/lib/constants";
 
-export default function BudgetsTab({ transactions, budgets, categoryNames, categoryColors, onSetLimit, onSelectMonthCategory }) {
+export default function BudgetsTab({ transactions, budgets, categoryNames, categoryColors, onSetLimit, onSelectMonthCategory, onAddCategory }) {
   const [editing, setEditing] = useState(null);
   const [draft, setDraft] = useState("");
   const [expandedCategory, setExpandedCategory] = useState(null);
+  const [showNewCategory, setShowNewCategory] = useState(false);
+  const [newCatName, setNewCatName] = useState("");
+  const [newCatColor, setNewCatColor] = useState(NEW_CATEGORY_COLOR_CHOICES[0]);
 
   const nonTransfer = transactions.filter((t) => !t.is_transfer);
 
@@ -46,10 +49,57 @@ export default function BudgetsTab({ transactions, budgets, categoryNames, categ
 
   return (
     <div>
-      <h1 className="font-display" style={{ fontSize: 24, marginBottom: 4 }}>Budgets</h1>
-      <p style={{ color: "var(--ink-muted)", fontSize: 14, marginTop: 0, marginBottom: 20 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 4, gap: 12, flexWrap: "wrap" }}>
+        <h1 className="font-display" style={{ fontSize: 24, margin: 0 }}>Budgets</h1>
+        <button className="btn-primary" onClick={() => setShowNewCategory((s) => !s)}>
+          {showNewCategory ? "Cancel" : "+ New category"}
+        </button>
+      </div>
+      <p style={{ color: "var(--ink-muted)", fontSize: 14, marginTop: 4, marginBottom: 20 }}>
         Click a limit to edit it, click the spent amount to see this month&apos;s transactions in that category, or view a category&apos;s trend over time
       </p>
+
+      {showNewCategory && (
+        <div className="card" style={{ marginBottom: 20, maxWidth: 360 }}>
+          <label style={{ fontSize: 13, display: "block", marginBottom: 10 }}>
+            Category name
+            <input
+              autoFocus
+              className="input"
+              style={{ display: "block", width: "100%", marginTop: 4 }}
+              value={newCatName}
+              onChange={(e) => setNewCatName(e.target.value)}
+              placeholder="e.g. Pet Care"
+            />
+          </label>
+          <span style={{ fontSize: 13, fontWeight: 500, display: "block", marginBottom: 6 }}>Color</span>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
+            {NEW_CATEGORY_COLOR_CHOICES.map((c) => (
+              <button
+                key={c}
+                onClick={() => setNewCatColor(c)}
+                style={{
+                  width: 22, height: 22, borderRadius: "50%", background: c,
+                  border: newCatColor === c ? "2px solid var(--ink)" : "2px solid transparent",
+                  boxShadow: newCatColor === c ? "0 0 0 2px var(--paper-raised)" : "none",
+                }}
+                aria-label={c}
+              />
+            ))}
+          </div>
+          <button
+            className="btn-primary"
+            onClick={() => {
+              if (!newCatName.trim()) return;
+              onAddCategory(newCatName.trim(), newCatColor);
+              setNewCatName("");
+              setShowNewCategory(false);
+            }}
+          >
+            Create category
+          </button>
+        </div>
+      )}
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 12 }}>
         {categoriesWithBudgets.map((cat) => {
