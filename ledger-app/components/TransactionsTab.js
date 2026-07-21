@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fmtMoney, NEW_CATEGORY_COLOR_CHOICES } from "@/lib/constants";
+import { fmtMoney, NEW_CATEGORY_COLOR_CHOICES, findTransferMatch } from "@/lib/constants";
 
 function firstOfThisMonth() {
   const now = new Date();
@@ -42,7 +42,7 @@ const DATE_PRESETS = {
 
 export default function TransactionsTab({
   transactions, accounts, categoryNames, categoryColors,
-  onAdd, onAddTransfer, onDelete, onUpdateCategory, onConvertToTransfer, onAddCategory,
+  onAdd, onAddTransfer, onDelete, onUpdateCategory, onConvertToTransfer, onLinkTransfer, onAddCategory,
   monthJump, onMonthJumpConsumed,
 }) {
   const [showForm, setShowForm] = useState(false);
@@ -345,6 +345,8 @@ export default function TransactionsTab({
                 onDelete={onDelete}
                 onUpdateCategory={onUpdateCategory}
                 onConvertToTransfer={onConvertToTransfer}
+                onLinkTransfer={onLinkTransfer}
+                allTransactions={transactions}
               />
             ))}
             {filtered.length === 0 && (
@@ -358,18 +360,24 @@ export default function TransactionsTab({
   );
 }
 
-function TransactionRow({ t, accounts, categoryNames, categoryColors, onDelete, onUpdateCategory, onConvertToTransfer }) {
+function TransactionRow({ t, accounts, categoryNames, categoryColors, onDelete, onUpdateCategory, onConvertToTransfer, onLinkTransfer, allTransactions }) {
   const [editingCategory, setEditingCategory] = useState(false);
   const [pickingAccount, setPickingAccount] = useState(false);
   const [otherAccount, setOtherAccount] = useState("");
+  const [suggestedMatch, setSuggestedMatch] = useState(null);
 
   const otherAccounts = accounts.filter((a) => a.name !== t.account);
 
   const handleCategoryChange = (value) => {
     if (value === "Transfer") {
       setEditingCategory(false);
-      setPickingAccount(true);
-      setOtherAccount(otherAccounts[0]?.name || "");
+      const match = findTransferMatch(t, allTransactions);
+      if (match) {
+        setSuggestedMatch(match);
+      } else {
+        setPickingAccount(true);
+        setOtherAccount(otherAccounts[0]?.name || "");
+      }
     } else {
       onUpdateCategory(t.id, value);
       setEditingCategory(false);
@@ -382,6 +390,11 @@ function TransactionRow({ t, accounts, categoryNames, categoryColors, onDelete, 
     setPickingAccount(false);
   };
 
+  const confirmLinkMatch = () => {
+    onLinkTransfer(t, suggestedMatch);
+    setSuggestedMatch(null);
+  };
+
   return (
     <tr style={{ borderTop: "1px solid var(--line)", background: t.is_transfer ? "var(--bar)" : "transparent" }}>
       <td className="font-mono" style={{ padding: "8px 12px", fontSize: 12, color: "var(--ink-muted)" }}>{t.date}</td>
@@ -391,6 +404,23 @@ function TransactionRow({ t, accounts, categoryNames, categoryColors, onDelete, 
           <span style={{ fontSize: 11, padding: "2px 8px", borderRadius: 20, background: "var(--forest)22", color: "var(--forest)", fontWeight: 500 }}>
             ⇄ Transfer
           </span>
+        ) : suggestedMatch ? (
+          <div style={{ fontSize: 11, maxWidth: 260 }}>
+            <div style={{ color: "var(--ink-muted)", marginBottom: 4 }}>
+              Found a match: <strong>{suggestedMatch.description}</strong> on {suggestedMatch.date} · {suggestedMatch.account} ({fmtMoney(suggestedMatch.amount, { forceSign: true })})
+            </div>
+            <div style={{ display: "flex", gap: 6 }}>
+              <button onClick={confirmLinkMatch} style={{ fontSize: 11, background: "var(--forest)", color: "#fff", border: "none", borderRadius: 4, padding: "3px 8px" }}>
+                Link as transfer
+              </button>
+              <button
+                onClick={() => { setSuggestedMatch(null); setPickingAccount(true); setOtherAccount(otherAccounts[0]?.name || ""); }}
+                style={{ fontSize: 11, background: "none", border: "1px solid var(--line)", borderRadius: 4, padding: "3px 8px", color: "var(--ink-muted)" }}
+              >
+                Not a match
+              </button>
+            </div>
+          </div>
         ) : pickingAccount ? (
           <div style={{ display: "flex", gap: 4, alignItems: "center" }}>
             <select className="input" style={{ fontSize: 12, padding: "2px 6px" }} value={otherAccount} onChange={(e) => setOtherAccount(e.target.value)}>
@@ -403,11 +433,20 @@ function TransactionRow({ t, accounts, categoryNames, categoryColors, onDelete, 
         ) : editingCategory ? (
           <select
             autoFocus
-            className="input"
-            style={{ fontSize: 12, padding: "2px 6px" }}
             value={t.category}
             onChange={(e) => handleCategoryChange(e.target.value)}
             onBlur={() => setEditingCategory(false)}
+            style={{
+              fontSize: 11,
+              padding: "2px 20px 2px 8px",
+              borderRadius: 20,
+              border: "1px solid var(--line)",
+              background: (categoryColors[t.category] || "#93A398") + "22",
+              color: categoryColors[t.category] || "#93A398",
+              fontWeight: 500,
+              fontFamily: "inherit",
+              lineHeight: "16px",
+            }}
           >
             {[...categoryNames.filter((c) => c !== "Income" || t.category === "Income"), "Transfer"].map((c) => <option key={c}>{c}</option>)}
           </select>

@@ -2,9 +2,9 @@
 
 import { useRef, useState } from "react";
 import Papa from "papaparse";
-import { fmtMoney, guessCategory, findLikelyDuplicate, findField, COLUMN_ALIASES, BANK_CATEGORY_MAP, findCategoryFromRules } from "@/lib/constants";
+import { fmtMoney, guessCategory, findLikelyDuplicate, findField, COLUMN_ALIASES, BANK_CATEGORY_MAP, findCategoryFromRules, findTransferMatch } from "@/lib/constants";
 
-export default function ImportTab({ transactions, accounts, categoryNames, categoryColors, onImport, onAddTransfer, onLearnRule, merchantRules }) {
+export default function ImportTab({ transactions, accounts, categoryNames, categoryColors, onImport, onImportTransferRow, onLearnRule, merchantRules }) {
   const [rows, setRows] = useState(null);
   const [fileName, setFileName] = useState("");
   const [error, setError] = useState("");
@@ -130,7 +130,11 @@ export default function ImportTab({ transactions, accounts, categoryNames, categ
       }
     }
     for (const r of transferRows) {
-      await onAddTransfer({ account: r.account, otherAccount: r.otherAccount, amount: r.amount, date: r.date, note: r.description });
+      const match = findTransferMatch({ id: null, date: r.date, amount: r.amount, account: r.account }, transactions);
+      await onImportTransferRow(
+        { date: r.date, description: r.description, category: "Transfer", amount: r.amount, account: r.account, otherAccount: r.otherAccount },
+        match
+      );
     }
 
     setBusy(false);

@@ -102,6 +102,7 @@ export default function DashboardPage() {
                 onDelete={data.deleteTransaction}
                 onUpdateCategory={data.updateTransactionCategory}
                 onConvertToTransfer={data.convertTransactionToTransfer}
+                onLinkTransfer={data.linkExistingTransfer}
                 onAddCategory={data.addCategory}
                 monthJump={monthJump}
                 onMonthJumpConsumed={() => setMonthJump(null)}
@@ -128,7 +129,7 @@ export default function DashboardPage() {
                 categoryNames={data.categoryNames}
                 categoryColors={data.categoryColors}
                 onImport={data.addTransactions}
-                onAddTransfer={data.addTransfer}
+                onImportTransferRow={data.importTransferRow}
                 onLearnRule={data.learnMerchantRule}
                 merchantRules={data.merchantRules}
               />

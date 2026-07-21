@@ -170,6 +170,36 @@ export function useLedgerData() {
     });
   };
 
+  // Used when importing a CSV row that's marked as a Transfer. If a
+  // matching counterpart is already sitting in the data (e.g. imported
+  // earlier from the other account's own export), this inserts the new
+  // row and links the two together rather than creating a synthetic
+  // second row on top of one that already exists.
+  const importTransferRow = async (row, existingMatch) => {
+    if (existingMatch) {
+      const { otherAccount, ...rowData } = row;
+      const { data, error } = await supabase.from("transactions").insert({ ...rowData, user_id: user.id }).select().single();
+      if (error) { setError(error.message); return; }
+      await linkExistingTransfer(data, existingMatch);
+    } else {
+      await addTransfer({ account: row.account, otherAccount: row.otherAccount, amount: row.amount, date: row.date, note: row.description });
+    }
+  };
+
+
+  // separate real, imported rows (e.g. a payment shows up in both your
+  // checking account's export and your credit card's own export). Rather
+  // than deleting anything or creating a new synthetic row, this just
+  // marks the two existing rows as a linked pair.
+  const linkExistingTransfer = async (txA, txB) => {
+    const groupId = crypto.randomUUID();
+    const { error } = await supabase
+      .from("transactions")
+      .update({ is_transfer: true, transfer_group_id: groupId, category: "Transfer" })
+      .in("id", [txA.id, txB.id]);
+    if (error) setError(error.message); else loadAll();
+  };
+
   const updateTransactionCategory = async (id, category) => {
     const target = transactions.find((t) => t.id === id);
     const { error } = await supabase.from("transactions").update({ category }).eq("id", id);
@@ -279,7 +309,7 @@ export function useLedgerData() {
     accounts, transactions, budgets, categoryNames, categoryColors, categories,
     goals, assets, liabilities, merchantRules,
     addAccount, updateAccount, deleteAccount,
-    addTransaction, addTransactions, addTransfer, convertTransactionToTransfer, updateTransactionCategory, deleteTransaction,
+    addTransaction, addTransactions, addTransfer, convertTransactionToTransfer, linkExistingTransfer, importTransferRow, updateTransactionCategory, deleteTransaction,
     setBudgetLimit,
     addCategory, updateCategoryColor, renameCategory,
     learnMerchantRule,

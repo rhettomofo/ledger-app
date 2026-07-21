@@ -172,6 +172,28 @@ export function findLikelyDuplicate(row, candidates, dayWindow = 3) {
   }) || null;
 }
 
+// Looks for a transaction that's likely the "other side" of a transfer
+// that's already sitting in your data — e.g. your checking account's CSV
+// shows a payment leaving, and your credit card's own CSV separately shows
+// that same payment arriving. Rather than creating a brand-new synthetic
+// counterpart, these two real, already-imported rows should just be
+// linked together as one transfer.
+export function findTransferMatch(row, candidates, dayWindow = 5) {
+  const rowTime = new Date(row.date + "T00:00:00").getTime();
+  const DAY = 86400000;
+  return candidates.find((t) => {
+    if (t.id === row.id) return false;
+    if (t.is_transfer) return false;
+    if (t.account === row.account) return false;
+    // Opposite sign, same magnitude (within a cent).
+    if (Math.abs(Number(t.amount) + Number(row.amount)) > 0.01) return false;
+    const tTime = new Date(t.date + "T00:00:00").getTime();
+    if (Math.abs(tTime - rowTime) > dayWindow * DAY) return false;
+    return true;
+  }) || null;
+}
+
+
 // "Merchant memory," the same idea as QuickBooks Online remembering how
 // you've categorized a vendor before. Rules are matched with the same
 // fuzzy comparison as duplicate detection, so a slightly different
