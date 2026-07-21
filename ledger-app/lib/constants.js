@@ -202,3 +202,14 @@ export function findCategoryFromRules(description, rules) {
   const match = rules.find((r) => descriptionsLikelyMatch(r.merchant_key, description));
   return match ? match.category : null;
 }
+
+// Finds every other (non-transfer) transaction that looks like it's from
+// the same merchant — used to offer "apply this category to the other N
+// transactions from this vendor too" after a manual recategorization.
+export function findMatchingTransactions(description, transactions, excludeId) {
+  return transactions.filter((t) => {
+    if (t.id === excludeId) return false;
+    if (t.is_transfer) return false;
+    return descriptionsLikelyMatch(t.description, description);
+  });
+}

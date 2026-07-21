@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { fmtMoney, NEW_CATEGORY_COLOR_CHOICES, findTransferMatch } from "@/lib/constants";
+import { fmtMoney, NEW_CATEGORY_COLOR_CHOICES, findTransferMatch, findMatchingTransactions } from "@/lib/constants";
 
 function firstOfThisMonth() {
   const now = new Date();
@@ -43,6 +43,7 @@ const DATE_PRESETS = {
 export default function TransactionsTab({
   transactions, accounts, categoryNames, categoryColors,
   onAdd, onAddTransfer, onDelete, onUpdateCategory, onConvertToTransfer, onLinkTransfer, onAddCategory,
+  onBulkUpdateCategory, settings,
   monthJump, onMonthJumpConsumed,
 }) {
   const [showForm, setShowForm] = useState(false);
@@ -346,6 +347,8 @@ export default function TransactionsTab({
                 onUpdateCategory={onUpdateCategory}
                 onConvertToTransfer={onConvertToTransfer}
                 onLinkTransfer={onLinkTransfer}
+                onBulkUpdateCategory={onBulkUpdateCategory}
+                settings={settings}
                 allTransactions={transactions}
               />
             ))}
@@ -360,11 +363,12 @@ export default function TransactionsTab({
   );
 }
 
-function TransactionRow({ t, accounts, categoryNames, categoryColors, onDelete, onUpdateCategory, onConvertToTransfer, onLinkTransfer, allTransactions }) {
+function TransactionRow({ t, accounts, categoryNames, categoryColors, onDelete, onUpdateCategory, onConvertToTransfer, onLinkTransfer, onBulkUpdateCategory, settings, allTransactions }) {
   const [editingCategory, setEditingCategory] = useState(false);
   const [pickingAccount, setPickingAccount] = useState(false);
   const [otherAccount, setOtherAccount] = useState("");
   const [suggestedMatch, setSuggestedMatch] = useState(null);
+  const [bulkPrompt, setBulkPrompt] = useState(null);
 
   const otherAccounts = accounts.filter((a) => a.name !== t.account);
 
@@ -381,7 +385,16 @@ function TransactionRow({ t, accounts, categoryNames, categoryColors, onDelete, 
     } else {
       onUpdateCategory(t.id, value);
       setEditingCategory(false);
+      if (settings?.suggest_bulk_categorize) {
+        const matches = findMatchingTransactions(t.description, allTransactions, t.id);
+        if (matches.length > 0) setBulkPrompt({ category: value, matches });
+      }
     }
+  };
+
+  const confirmBulkApply = () => {
+    onBulkUpdateCategory(bulkPrompt.matches.map((m) => m.id), bulkPrompt.category);
+    setBulkPrompt(null);
   };
 
   const confirmTransfer = () => {
@@ -396,6 +409,7 @@ function TransactionRow({ t, accounts, categoryNames, categoryColors, onDelete, 
   };
 
   return (
+    <>
     <tr style={{ borderTop: "1px solid var(--line)", background: t.is_transfer ? "var(--bar)" : "transparent" }}>
       <td className="font-mono" style={{ padding: "8px 12px", fontSize: 12, color: "var(--ink-muted)" }}>{t.date}</td>
       <td style={{ padding: "8px 12px" }}>{t.description}</td>
@@ -467,5 +481,33 @@ function TransactionRow({ t, accounts, categoryNames, categoryColors, onDelete, 
         <button onClick={() => onDelete(t.id)} style={{ background: "none", border: "none", color: "var(--stamp)", fontSize: 12 }}>✕</button>
       </td>
     </tr>
+    {bulkPrompt && (
+      <tr style={{ background: "var(--gold-bg)" }}>
+        <td colSpan={6} style={{ padding: "8px 12px", fontSize: 12 }}>
+          {(() => {
+            const counts = {};
+            bulkPrompt.matches.forEach((m) => { counts[m.category] = (counts[m.category] || 0) + 1; });
+            const summary = Object.entries(counts).map(([c, n]) => `${c} (${n})`).join(", ");
+            return (
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                <span>
+                  Found {bulkPrompt.matches.length} other transaction{bulkPrompt.matches.length === 1 ? "" : "s"} that look like the same vendor, currently: {summary}.
+                  Apply <strong>{bulkPrompt.category}</strong> to all of them too?
+                </span>
+                <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                  <button onClick={confirmBulkApply} style={{ fontSize: 12, background: "var(--forest)", color: "#fff", border: "none", borderRadius: 4, padding: "4px 10px" }}>
+                    Apply to all {bulkPrompt.matches.length}
+                  </button>
+                  <button onClick={() => setBulkPrompt(null)} style={{ fontSize: 12, background: "none", border: "1px solid var(--line)", borderRadius: 4, padding: "4px 10px", color: "var(--ink-muted)" }}>
+                    Skip
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+        </td>
+      </tr>
+    )}
+    </>
   );
 }

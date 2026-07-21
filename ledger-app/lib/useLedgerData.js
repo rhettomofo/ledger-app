@@ -15,6 +15,7 @@ export function useLedgerData() {
   const [assets, setAssets] = useState([]);
   const [liabilities, setLiabilities] = useState([]);
   const [merchantRules, setMerchantRules] = useState([]);
+  const [settings, setSettings] = useState({ suggest_bulk_categorize: true });
   const [loading, setLoading] = useState(true);
   const [initialized, setInitialized] = useState(false);
   const [error, setError] = useState("");
@@ -24,7 +25,7 @@ export function useLedgerData() {
     setLoading(true);
     setError("");
 
-    const [accRes, txRes, budRes, catRes, goalRes, assetRes, liabRes, ruleRes] = await Promise.all([
+    const [accRes, txRes, budRes, catRes, goalRes, assetRes, liabRes, ruleRes, settingsRes] = await Promise.all([
       supabase.from("accounts").select("*").order("created_at"),
       supabase.from("transactions").select("*").order("date", { ascending: false }),
       supabase.from("budgets").select("*"),
@@ -33,6 +34,7 @@ export function useLedgerData() {
       supabase.from("assets").select("*").order("created_at"),
       supabase.from("liabilities").select("*").order("created_at"),
       supabase.from("merchant_rules").select("*"),
+      supabase.from("user_settings").select("*").maybeSingle(),
     ]);
 
     if (accRes.error) setError(accRes.error.message);
@@ -43,6 +45,7 @@ export function useLedgerData() {
     if (assetRes.error) setError(assetRes.error.message);
     if (liabRes.error) setError(liabRes.error.message);
     if (ruleRes.error) setError(ruleRes.error.message);
+    if (settingsRes.error) setError(settingsRes.error.message);
 
     setAccounts(accRes.data || []);
     setTransactions(txRes.data || []);
@@ -52,6 +55,7 @@ export function useLedgerData() {
     setAssets(assetRes.data || []);
     setLiabilities(liabRes.data || []);
     setMerchantRules(ruleRes.data || []);
+    setSettings(settingsRes.data || { suggest_bulk_categorize: true });
     setLoading(false);
     setInitialized(true);
   }, [user]);
@@ -99,6 +103,15 @@ export function useLedgerData() {
     // doesn't cause a visible reload every time someone edits a category.
     const { data } = await supabase.from("merchant_rules").select("*");
     setMerchantRules(data || []);
+  };
+
+  // ---- Settings ----
+  const updateSetting = async (key, value) => {
+    setSettings((prev) => ({ ...prev, [key]: value })); // update immediately, no waiting on a reload
+    const { error } = await supabase
+      .from("user_settings")
+      .upsert({ user_id: user.id, [key]: value }, { onConflict: "user_id" });
+    if (error) setError(error.message);
   };
 
   // ---- Transactions ----
@@ -208,6 +221,14 @@ export function useLedgerData() {
     loadAll();
   };
 
+  // Applies a category to several transactions at once — used by the
+  // "apply this to the other N transactions from this vendor too" prompt.
+  const bulkUpdateCategory = async (ids, category) => {
+    if (!ids || ids.length === 0) return;
+    const { error } = await supabase.from("transactions").update({ category }).in("id", ids);
+    if (error) setError(error.message); else loadAll();
+  };
+
   const deleteTransaction = async (id) => {
     const target = transactions.find((t) => t.id === id);
     if (target?.is_transfer && target.transfer_group_id) {
@@ -307,12 +328,13 @@ export function useLedgerData() {
   return {
     loading, initialized, error, setError,
     accounts, transactions, budgets, categoryNames, categoryColors, categories,
-    goals, assets, liabilities, merchantRules,
+    goals, assets, liabilities, merchantRules, settings,
     addAccount, updateAccount, deleteAccount,
-    addTransaction, addTransactions, addTransfer, convertTransactionToTransfer, linkExistingTransfer, importTransferRow, updateTransactionCategory, deleteTransaction,
+    addTransaction, addTransactions, addTransfer, convertTransactionToTransfer, linkExistingTransfer, importTransferRow, updateTransactionCategory, bulkUpdateCategory, deleteTransaction,
     setBudgetLimit,
     addCategory, updateCategoryColor, renameCategory,
     learnMerchantRule,
+    updateSetting,
     addGoal, contributeToGoal, deleteGoal,
     addAsset, updateAssetValue, deleteAsset,
     addLiability, updateLiabilityValue, deleteLiability,

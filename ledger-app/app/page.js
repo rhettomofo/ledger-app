@@ -103,6 +103,8 @@ export default function DashboardPage() {
                 onUpdateCategory={data.updateTransactionCategory}
                 onConvertToTransfer={data.convertTransactionToTransfer}
                 onLinkTransfer={data.linkExistingTransfer}
+                onBulkUpdateCategory={data.bulkUpdateCategory}
+                settings={data.settings}
                 onAddCategory={data.addCategory}
                 monthJump={monthJump}
                 onMonthJumpConsumed={() => setMonthJump(null)}
@@ -156,7 +158,7 @@ export default function DashboardPage() {
                 onDeleteLiability={data.deleteLiability}
               />
             )}
-            {tab === "account" && <AccountTab />}
+            {tab === "account" && <AccountTab settings={data.settings} onUpdateSetting={data.updateSetting} />}
           </>
         )}
       </main>

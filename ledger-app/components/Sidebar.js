@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutGrid, Wallet, Receipt, PiggyBank, UploadCloud, User, Target, Landmark } from "lucide-react";
+import { LayoutGrid, Wallet, Receipt, PiggyBank, UploadCloud, Target, Landmark } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 
 const NAV = [
@@ -11,11 +11,12 @@ const NAV = [
   { id: "goals", label: "Savings Goals", icon: Target },
   { id: "assets", label: "Assets & Debts", icon: Landmark },
   { id: "import", label: "Import CSV", icon: UploadCloud },
-  { id: "account", label: "Profile", icon: User },
 ];
 
 export default function Sidebar({ tab, setTab }) {
   const { user, signOut } = useAuth();
+  const initial = (user?.email || "?")[0].toUpperCase();
+  const profileActive = tab === "account";
 
   return (
     <aside style={{ width: 220, flexShrink: 0, background: "var(--forest-dark)", display: "flex", flexDirection: "column", minHeight: "100vh" }}>
@@ -26,7 +27,6 @@ export default function Sidebar({ tab, setTab }) {
           </div>
           <span className="font-display" style={{ fontSize: 20, color: "#fff" }}>Ledger</span>
         </div>
-        <p style={{ fontSize: 11, marginTop: 8, color: "rgba(255,255,255,0.4)", wordBreak: "break-all" }}>{user?.email}</p>
       </div>
 
       <nav style={{ display: "flex", flexDirection: "column", gap: 4, padding: "8px 12px 24px" }}>
@@ -51,13 +51,27 @@ export default function Sidebar({ tab, setTab }) {
         })}
       </nav>
 
-      <div style={{ marginTop: "auto", padding: 16 }}>
-        <div style={{ fontSize: 11, color: "rgba(255,255,255,0.35)", paddingTop: 12, borderTop: "1px solid rgba(255,255,255,0.1)", marginBottom: 10 }}>
-          Every dollar, entered by hand or wire.
-        </div>
+      {/* Profile / account control, pinned to the bottom of the sidebar */}
+      <div style={{ marginTop: "auto", padding: 12, borderTop: "1px solid rgba(255,255,255,0.1)" }}>
+        <button
+          onClick={() => setTab("account")}
+          style={{
+            display: "flex", alignItems: "center", gap: 10, width: "100%", padding: "8px 10px", borderRadius: 6,
+            border: "none", textAlign: "left", cursor: "pointer",
+            background: profileActive ? "var(--forest)" : "transparent",
+          }}
+        >
+          <div style={{ width: 28, height: 28, borderRadius: "50%", background: "var(--gold)", color: "var(--forest-dark)", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 600, fontSize: 13, flexShrink: 0 }}>
+            {initial}
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 13, fontWeight: 500, color: profileActive ? "#fff" : "rgba(255,255,255,0.85)" }}>Profile</div>
+            <div style={{ fontSize: 10, color: "rgba(255,255,255,0.45)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{user?.email}</div>
+          </div>
+        </button>
         <button
           onClick={signOut}
-          style={{ width: "100%", padding: "8px 12px", borderRadius: 6, fontSize: 13, fontWeight: 500, border: "1px solid rgba(255,255,255,0.2)", background: "transparent", color: "rgba(255,255,255,0.7)" }}
+          style={{ width: "100%", marginTop: 6, padding: "6px 10px", borderRadius: 6, fontSize: 12, fontWeight: 500, border: "1px solid rgba(255,255,255,0.2)", background: "transparent", color: "rgba(255,255,255,0.6)" }}
         >
           Sign out
         </button>

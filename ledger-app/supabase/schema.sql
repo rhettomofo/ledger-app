@@ -38,6 +38,16 @@ create table if not exists merchant_rules (
   unique (user_id, merchant_key)
 );
 
+-- USER SETTINGS (one row per user; toggleable app preferences) --
+create table if not exists user_settings (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  suggest_bulk_categorize boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (user_id)
+);
+
 -- BUDGETS (one row per user per category = the monthly limit) -----------
 create table if not exists budgets (
   id uuid primary key default gen_random_uuid(),
@@ -108,12 +118,13 @@ alter table goals enable row level security;
 alter table assets enable row level security;
 alter table liabilities enable row level security;
 alter table merchant_rules enable row level security;
+alter table user_settings enable row level security;
 
 do $$
 declare
   t text;
 begin
-  foreach t in array array['accounts','categories','budgets','transactions','goals','assets','liabilities','merchant_rules']
+  foreach t in array array['accounts','categories','budgets','transactions','goals','assets','liabilities','merchant_rules','user_settings']
   loop
     execute format('
       create policy "select own rows" on %I
