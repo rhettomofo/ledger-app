@@ -3,12 +3,25 @@
 import { useState } from "react";
 import { fmtMoney } from "@/lib/constants";
 
+function firstOfThisMonth() {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
+}
+function todayStr() {
+  return new Date().toISOString().slice(0, 10);
+}
+
 export default function TransactionsTab({
   transactions, accounts, categoryNames, categoryColors,
   onAdd, onAddTransfer, onDelete, onUpdateCategory, onConvertToTransfer,
 }) {
   const [showForm, setShowForm] = useState(false);
   const [query, setQuery] = useState("");
+  // accounts is already ordered oldest-first, so accounts[0] is whichever
+  // account was created first — used as the default filter.
+  const [accountFilter, setAccountFilter] = useState(accounts[0]?.name || "All");
+  const [dateFrom, setDateFrom] = useState(firstOfThisMonth());
+  const [dateTo, setDateTo] = useState(todayStr());
   const [form, setForm] = useState({
     date: new Date().toISOString().slice(0, 10),
     description: "",
@@ -21,10 +34,16 @@ export default function TransactionsTab({
 
   const otherAccountsForForm = accounts.filter((a) => a.name !== form.account);
 
+  const resetToThisMonth = () => { setDateFrom(firstOfThisMonth()); setDateTo(todayStr()); };
+  const clearDateFilter = () => { setDateFrom(""); setDateTo(""); };
+
   const filtered = transactions.filter((t) => {
     const q = query.trim().toLowerCase();
-    if (!q) return true;
-    return t.description.toLowerCase().includes(q) || String(t.amount).includes(q);
+    const matchesQuery = !q || t.description.toLowerCase().includes(q) || String(t.amount).includes(q);
+    const matchesAccount = accountFilter === "All" || t.account === accountFilter;
+    const matchesFrom = !dateFrom || t.date >= dateFrom;
+    const matchesTo = !dateTo || t.date <= dateTo;
+    return matchesQuery && matchesAccount && matchesFrom && matchesTo;
   });
 
   const submit = (e) => {
@@ -65,7 +84,9 @@ export default function TransactionsTab({
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 20, gap: 12, flexWrap: "wrap" }}>
         <div>
           <h1 className="font-display" style={{ fontSize: 24, marginBottom: 4 }}>Transactions</h1>
-          <p style={{ color: "var(--ink-muted)", fontSize: 14, margin: 0 }}>{transactions.length} entries on record</p>
+          <p style={{ color: "var(--ink-muted)", fontSize: 14, margin: 0 }}>
+            Showing {filtered.length} of {transactions.length} entries
+          </p>
         </div>
         <button className="btn-primary" onClick={() => setShowForm((s) => !s)}>
           {showForm ? "Cancel" : "+ Add transaction"}
@@ -135,13 +156,39 @@ export default function TransactionsTab({
         </form>
       )}
 
-      <input
-        className="input"
-        placeholder="Search description or amount..."
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        style={{ width: "100%", maxWidth: 320, marginBottom: 12 }}
-      />
+      <div className="card" style={{ marginBottom: 12, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
+        <label style={{ fontSize: 13, flex: 1, minWidth: 200 }}>
+          Search
+          <input
+            className="input"
+            placeholder="Description or amount..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            style={{ display: "block", width: "100%", marginTop: 4 }}
+          />
+        </label>
+        <label style={{ fontSize: 13 }}>
+          Account
+          <select className="input" style={{ display: "block", marginTop: 4 }} value={accountFilter} onChange={(e) => setAccountFilter(e.target.value)}>
+            <option value="All">All accounts</option>
+            {accounts.map((a) => <option key={a.id}>{a.name}</option>)}
+          </select>
+        </label>
+        <label style={{ fontSize: 13 }}>
+          From
+          <input className="input" style={{ display: "block", marginTop: 4 }} type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+        </label>
+        <label style={{ fontSize: 13 }}>
+          To
+          <input className="input" style={{ display: "block", marginTop: 4 }} type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+        </label>
+        <button onClick={resetToThisMonth} style={{ background: "none", border: "1px solid var(--line)", borderRadius: 6, padding: "8px 12px", fontSize: 13, color: "var(--forest)" }}>
+          This month
+        </button>
+        <button onClick={clearDateFilter} style={{ background: "none", border: "none", fontSize: 13, color: "var(--ink-muted)", textDecoration: "underline" }}>
+          All time
+        </button>
+      </div>
 
       <div className="card perforated-top" style={{ padding: 0, overflowX: "auto" }}>
        <div className="greenbar-faint">
