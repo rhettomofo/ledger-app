@@ -45,6 +45,7 @@ export default function TransactionsTab({
   onAdd, onAddTransfer, onDelete, onUpdateCategory, onConvertToTransfer, onLinkTransfer, onAddCategory,
   onBulkUpdateCategory, settings,
   monthJump, onMonthJumpConsumed,
+  idFilter, onIdFilterConsumed, onShowMatches,
 }) {
   const [showForm, setShowForm] = useState(false);
   const [query, setQuery] = useState("");
@@ -62,6 +63,15 @@ export default function TransactionsTab({
   // later on doesn't get stuck reapplying an old jump.
   useEffect(() => {
     if (monthJump && onMonthJumpConsumed) onMonthJumpConsumed();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // An active idFilter (from "Show transactions" on a bulk-recategorize
+  // prompt) overrides every other filter while it's on screen. Clear it
+  // in the parent when leaving this tab, so coming back later starts
+  // fresh instead of silently re-showing an old, possibly stale list.
+  useEffect(() => {
+    return () => { if (idFilter && onIdFilterConsumed) onIdFilterConsumed(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -89,19 +99,21 @@ export default function TransactionsTab({
   const editDateFrom = (value) => { setDateFrom(value); setDatePreset("custom"); };
   const editDateTo = (value) => { setDateTo(value); setDatePreset("custom"); };
 
-  const filtered = transactions.filter((t) => {
-    const q = query.trim().toLowerCase();
-    const matchesQuery = !q || t.description.toLowerCase().includes(q) || String(t.amount).includes(q);
-    const matchesAccount = accountFilter === "All" || t.account === accountFilter;
-    const matchesCategory = categoryFilter === "All" || t.category === categoryFilter;
-    const matchesType =
-      typeFilter === "All" ? true :
-      typeFilter === "income" ? (!t.is_transfer && Number(t.amount) > 0) :
-      (!t.is_transfer && Number(t.amount) < 0);
-    const matchesFrom = !dateFrom || t.date >= dateFrom;
-    const matchesTo = !dateTo || t.date <= dateTo;
-    return matchesQuery && matchesAccount && matchesCategory && matchesType && matchesFrom && matchesTo;
-  });
+  const filtered = idFilter
+    ? transactions.filter((t) => idFilter.ids.includes(t.id))
+    : transactions.filter((t) => {
+        const q = query.trim().toLowerCase();
+        const matchesQuery = !q || t.description.toLowerCase().includes(q) || String(t.amount).includes(q);
+        const matchesAccount = accountFilter === "All" || t.account === accountFilter;
+        const matchesCategory = categoryFilter === "All" || t.category === categoryFilter;
+        const matchesType =
+          typeFilter === "All" ? true :
+          typeFilter === "income" ? (!t.is_transfer && Number(t.amount) > 0) :
+          (!t.is_transfer && Number(t.amount) < 0);
+        const matchesFrom = !dateFrom || t.date >= dateFrom;
+        const matchesTo = !dateTo || t.date <= dateTo;
+        return matchesQuery && matchesAccount && matchesCategory && matchesType && matchesFrom && matchesTo;
+      });
 
   const submit = (e) => {
     e.preventDefault();
@@ -149,6 +161,17 @@ export default function TransactionsTab({
           {showForm ? "Cancel" : "+ Add transaction"}
         </button>
       </div>
+
+      {idFilter && (
+        <div className="card" style={{ background: "var(--gold-bg)", marginBottom: 16, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <span style={{ fontSize: 13 }}>
+            Showing only the {idFilter.ids.length} transaction{idFilter.ids.length === 1 ? "" : "s"} {idFilter.label} — every other filter is ignored while this is on.
+          </span>
+          <button onClick={() => onIdFilterConsumed()} style={{ fontSize: 12, background: "none", border: "1px solid var(--line)", borderRadius: 4, padding: "4px 10px", color: "var(--ink-muted)" }}>
+            Clear
+          </button>
+        </div>
+      )}
 
       {showForm && (
         <form onSubmit={submit} className="card" style={{ marginBottom: 20, display: "flex", gap: 10, flexWrap: "wrap", alignItems: "flex-end" }}>
@@ -348,6 +371,7 @@ export default function TransactionsTab({
                 onConvertToTransfer={onConvertToTransfer}
                 onLinkTransfer={onLinkTransfer}
                 onBulkUpdateCategory={onBulkUpdateCategory}
+                onShowMatches={onShowMatches}
                 settings={settings}
                 allTransactions={transactions}
               />
@@ -363,7 +387,7 @@ export default function TransactionsTab({
   );
 }
 
-function TransactionRow({ t, accounts, categoryNames, categoryColors, onDelete, onUpdateCategory, onConvertToTransfer, onLinkTransfer, onBulkUpdateCategory, settings, allTransactions }) {
+function TransactionRow({ t, accounts, categoryNames, categoryColors, onDelete, onUpdateCategory, onConvertToTransfer, onLinkTransfer, onBulkUpdateCategory, onShowMatches, settings, allTransactions }) {
   const [editingCategory, setEditingCategory] = useState(false);
   const [pickingAccount, setPickingAccount] = useState(false);
   const [otherAccount, setOtherAccount] = useState("");
@@ -497,6 +521,12 @@ function TransactionRow({ t, accounts, categoryNames, categoryColors, onDelete, 
                 <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
                   <button onClick={confirmBulkApply} style={{ fontSize: 12, background: "var(--forest)", color: "#fff", border: "none", borderRadius: 4, padding: "4px 10px" }}>
                     Apply to all {bulkPrompt.matches.length}
+                  </button>
+                  <button
+                    onClick={() => onShowMatches(bulkPrompt.matches.map((m) => m.id), `matched for "${t.description}"`)}
+                    style={{ fontSize: 12, background: "none", border: "1px solid var(--line)", borderRadius: 4, padding: "4px 10px", color: "var(--forest)" }}
+                  >
+                    Show transactions
                   </button>
                   <button onClick={() => setBulkPrompt(null)} style={{ fontSize: 12, background: "none", border: "1px solid var(--line)", borderRadius: 4, padding: "4px 10px", color: "var(--ink-muted)" }}>
                     Skip

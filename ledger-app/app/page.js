@@ -50,6 +50,16 @@ export default function DashboardPage() {
     setTab("transactions");
   };
 
+  // Lets a specific list of transactions (e.g. "everything that matched
+  // this vendor") be shown directly on Transactions, overriding whatever
+  // other filters are set, so you can see exactly what a bulk action
+  // would affect before applying it.
+  const [idFilter, setIdFilter] = useState(null);
+  const goToTransactionIds = (ids, label) => {
+    setIdFilter({ ids, label });
+    setTab("transactions");
+  };
+
   useEffect(() => {
     if (!authLoading && !user) router.replace("/login");
   }, [authLoading, user, router]);
@@ -108,6 +118,9 @@ export default function DashboardPage() {
                 onAddCategory={data.addCategory}
                 monthJump={monthJump}
                 onMonthJumpConsumed={() => setMonthJump(null)}
+                idFilter={idFilter}
+                onIdFilterConsumed={() => setIdFilter(null)}
+                onShowMatches={goToTransactionIds}
               />
             )}
             {tab === "budgets" && (
