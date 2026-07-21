@@ -13,7 +13,7 @@ import AccountTab from "@/components/AccountTab";
 import ImportTab from "@/components/ImportTab";
 import GoalsTab from "@/components/GoalsTab";
 import AssetsTab from "@/components/AssetsTab";
-import { computeAccountBalance } from "@/lib/constants";
+import { computeAccountBalance, CASH_LIKE_ACCOUNT_TYPES, DEBT_LIKE_ACCOUNT_TYPES } from "@/lib/constants";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -22,10 +22,33 @@ export default function DashboardPage() {
 
   const data = useLedgerData();
 
+  // "Total balance" = every account's raw balance added together (a plain
+  // cash-flow view). "Net worth" is the more complete picture: checking/
+  // savings/cash accounts and credit card debt feed in automatically,
+  // combined with whatever assets/liabilities were added by hand.
   const totalBalance = data.accounts.reduce((s, a) => s + computeAccountBalance(a, data.transactions), 0);
-  const totalAssets = data.assets.reduce((s, a) => s + Number(a.value), 0);
-  const totalLiabilities = data.liabilities.reduce((s, l) => s + Number(l.value), 0);
-  const netWorth = totalBalance + totalAssets - totalLiabilities;
+
+  const syncedAssetsTotal = data.accounts
+    .filter((a) => CASH_LIKE_ACCOUNT_TYPES.includes(a.type))
+    .reduce((s, a) => s + computeAccountBalance(a, data.transactions), 0);
+  const syncedLiabilitiesTotal = data.accounts
+    .filter((a) => DEBT_LIKE_ACCOUNT_TYPES.includes(a.type))
+    .reduce((s, a) => s + Math.max(0, -computeAccountBalance(a, data.transactions)), 0);
+
+  const totalAssets = syncedAssetsTotal + data.assets.reduce((s, a) => s + Number(a.value), 0);
+  const totalLiabilities = syncedLiabilitiesTotal + data.liabilities.reduce((s, l) => s + Number(l.value), 0);
+  const netWorth = totalAssets - totalLiabilities;
+
+  // Lets Overview's "click a month" bar chart jump straight to Transactions
+  // pre-filtered to that month. Cleared once Transactions has read it, so a
+  // normal nav-click into Transactions afterward isn't stuck on an old filter.
+  const [monthJump, setMonthJump] = useState(null);
+  const goToMonth = (mk) => {
+    const [y, m] = mk.split("-").map(Number);
+    const toISO = (d) => d.toISOString().slice(0, 10);
+    setMonthJump({ from: toISO(new Date(y, m - 1, 1)), to: toISO(new Date(y, m, 0)) });
+    setTab("transactions");
+  };
 
   useEffect(() => {
     if (!authLoading && !user) router.replace("/login");
@@ -50,12 +73,13 @@ export default function DashboardPage() {
           <>
             {tab === "overview" && (
               <OverviewTab
-                accounts={data.accounts}
                 transactions={data.transactions}
                 budgets={data.budgets}
                 categoryColors={data.categoryColors}
                 netWorth={netWorth}
                 totalBalance={totalBalance}
+                onNavigate={setTab}
+                onSelectMonth={goToMonth}
               />
             )}
             {tab === "accounts" && (
@@ -78,6 +102,8 @@ export default function DashboardPage() {
                 onDelete={data.deleteTransaction}
                 onUpdateCategory={data.updateTransactionCategory}
                 onConvertToTransfer={data.convertTransactionToTransfer}
+                monthJump={monthJump}
+                onMonthJumpConsumed={() => setMonthJump(null)}
               />
             )}
             {tab === "budgets" && (
@@ -109,9 +135,10 @@ export default function DashboardPage() {
             )}
             {tab === "assets" && (
               <AssetsTab
+                accounts={data.accounts}
+                transactions={data.transactions}
                 assets={data.assets}
                 liabilities={data.liabilities}
-                totalBalance={totalBalance}
                 onAddAsset={data.addAsset}
                 onUpdateAsset={data.updateAssetValue}
                 onDeleteAsset={data.deleteAsset}

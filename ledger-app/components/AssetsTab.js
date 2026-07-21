@@ -1,15 +1,36 @@
 "use client";
 
 import { useState } from "react";
-import { fmtMoney, ASSET_CATEGORIES, ASSET_CATEGORY_STYLE, LIABILITY_CATEGORIES, LIABILITY_CATEGORY_STYLE } from "@/lib/constants";
+import {
+  fmtMoney, ASSET_CATEGORIES, ASSET_CATEGORY_STYLE, LIABILITY_CATEGORIES, LIABILITY_CATEGORY_STYLE,
+  CASH_LIKE_ACCOUNT_TYPES, DEBT_LIKE_ACCOUNT_TYPES, computeAccountBalance,
+} from "@/lib/constants";
 
-export default function AssetsTab({ assets, liabilities, totalBalance, onAddAsset, onUpdateAsset, onDeleteAsset, onAddLiability, onUpdateLiability, onDeleteLiability }) {
+export default function AssetsTab({ accounts, transactions, assets, liabilities, onAddAsset, onUpdateAsset, onDeleteAsset, onAddLiability, onUpdateLiability, onDeleteLiability }) {
   const [showAssetForm, setShowAssetForm] = useState(false);
   const [showLiabilityForm, setShowLiabilityForm] = useState(false);
 
-  const totalAssets = assets.reduce((s, a) => s + Number(a.value), 0);
-  const totalLiabilities = liabilities.reduce((s, l) => s + Number(l.value), 0);
-  const netWorth = totalBalance + totalAssets - totalLiabilities;
+  // Checking/savings/cash accounts show up here automatically, kept in
+  // sync with their live running balance — no manual entry needed.
+  const syncedAssets = accounts
+    .filter((a) => CASH_LIKE_ACCOUNT_TYPES.includes(a.type))
+    .map((a) => ({ id: `account-${a.id}`, name: a.name, category: a.type, value: computeAccountBalance(a, transactions), synced: true }));
+
+  // Credit cards show up as debts the same way, using whatever they
+  // currently owe (a positive balance there just means no debt to show).
+  const syncedLiabilities = accounts
+    .filter((a) => DEBT_LIKE_ACCOUNT_TYPES.includes(a.type))
+    .map((a) => {
+      const bal = computeAccountBalance(a, transactions);
+      return { id: `account-${a.id}`, name: a.name, category: "Credit Card", value: Math.max(0, -bal), synced: true };
+    });
+
+  const allAssets = [...syncedAssets, ...assets];
+  const allLiabilities = [...syncedLiabilities, ...liabilities];
+
+  const totalAssets = allAssets.reduce((s, a) => s + Number(a.value), 0);
+  const totalLiabilities = allLiabilities.reduce((s, l) => s + Number(l.value), 0);
+  const netWorth = totalAssets - totalLiabilities;
 
   return (
     <div>
@@ -22,11 +43,11 @@ export default function AssetsTab({ assets, liabilities, totalBalance, onAddAsse
         <StatCard label="Net worth" value={fmtMoney(netWorth)} tone="gold" />
         <StatCard label="Total assets" value={fmtMoney(totalAssets)} />
         <StatCard label="Total debts" value={fmtMoney(totalLiabilities)} tone="stamp" />
-        <StatCard label="Cash & bank balance" value={fmtMoney(totalBalance)} />
       </div>
       <p style={{ fontSize: 12, color: "var(--ink-faint)", marginBottom: 24 }}>
-        Net worth = cash & bank balances + assets − debts. Your credit card balance is already counted in
-        &quot;Cash & bank balance,&quot; so it isn&apos;t listed again below.
+        Net worth = everything you own − everything you owe. Checking, savings, and cash accounts appear under Assets
+        automatically, and credit cards appear under Debts automatically — both stay in sync with their live balance
+        from the Accounts tab. Add anything else (a house, a car, a loan) below.
       </p>
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
@@ -45,7 +66,7 @@ export default function AssetsTab({ assets, liabilities, totalBalance, onAddAsse
         />
       )}
       <ValueTable
-        items={assets}
+        items={allAssets}
         categoryStyle={ASSET_CATEGORY_STYLE}
         onUpdate={onUpdateAsset}
         onDelete={onDeleteAsset}
@@ -69,7 +90,7 @@ export default function AssetsTab({ assets, liabilities, totalBalance, onAddAsse
         />
       )}
       <ValueTable
-        items={liabilities}
+        items={allLiabilities}
         categoryStyle={LIABILITY_CATEGORY_STYLE}
         onUpdate={onUpdateLiability}
         onDelete={onDeleteLiability}
@@ -148,12 +169,19 @@ function ValueTable({ items, categoryStyle, onUpdate, onDelete, emptyText, nameH
             const color = categoryStyle[item.category] || "#93A398";
             return (
               <tr key={item.id} style={{ borderTop: "1px solid var(--line)" }}>
-                <td style={{ padding: "8px 12px" }}>{item.name}</td>
+                <td style={{ padding: "8px 12px" }}>
+                  {item.name}
+                  {item.synced && (
+                    <span style={{ fontSize: 10, marginLeft: 6, color: "var(--ink-faint)", fontStyle: "italic" }}>synced from Accounts</span>
+                  )}
+                </td>
                 <td style={{ padding: "8px 12px" }}>
                   <span className="badge" style={{ background: color + "22", color }}>{item.category}</span>
                 </td>
                 <td className="font-mono" style={{ padding: "8px 12px", textAlign: "right", fontWeight: 500 }}>
-                  {editingId === item.id ? (
+                  {item.synced ? (
+                    fmtMoney(item.value)
+                  ) : editingId === item.id ? (
                     <input
                       autoFocus
                       className="input font-mono"
@@ -170,7 +198,9 @@ function ValueTable({ items, categoryStyle, onUpdate, onDelete, emptyText, nameH
                   )}
                 </td>
                 <td style={{ padding: "8px 12px", textAlign: "right" }}>
-                  <button onClick={() => onDelete(item.id)} style={{ background: "none", border: "none", color: "var(--stamp)", fontSize: 12 }}>✕</button>
+                  {!item.synced && (
+                    <button onClick={() => onDelete(item.id)} style={{ background: "none", border: "none", color: "var(--stamp)", fontSize: 12 }}>✕</button>
+                  )}
                 </td>
               </tr>
             );

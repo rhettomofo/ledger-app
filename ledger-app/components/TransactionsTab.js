@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { fmtMoney } from "@/lib/constants";
 
 function firstOfThisMonth() {
@@ -43,15 +43,25 @@ const DATE_PRESETS = {
 export default function TransactionsTab({
   transactions, accounts, categoryNames, categoryColors,
   onAdd, onAddTransfer, onDelete, onUpdateCategory, onConvertToTransfer,
+  monthJump, onMonthJumpConsumed,
 }) {
   const [showForm, setShowForm] = useState(false);
   const [query, setQuery] = useState("");
   // accounts is already ordered oldest-first, so accounts[0] is whichever
   // account was created first — used as the default filter.
-  const [accountFilter, setAccountFilter] = useState(accounts[0]?.name || "All");
-  const [datePreset, setDatePreset] = useState("thisMonth");
-  const [dateFrom, setDateFrom] = useState(firstOfThisMonth());
-  const [dateTo, setDateTo] = useState(todayStr());
+  const [accountFilter, setAccountFilter] = useState(monthJump ? "All" : (accounts[0]?.name || "All"));
+  const [datePreset, setDatePreset] = useState(monthJump ? "custom" : "thisMonth");
+  const [dateFrom, setDateFrom] = useState(monthJump ? monthJump.from : firstOfThisMonth());
+  const [dateTo, setDateTo] = useState(monthJump ? monthJump.to : todayStr());
+
+  // If we arrived here via "click a month" on Overview, apply it once, then
+  // tell the parent it's been used — so a plain nav-click into Transactions
+  // later on doesn't get stuck reapplying an old jump.
+  useEffect(() => {
+    if (monthJump && onMonthJumpConsumed) onMonthJumpConsumed();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const [form, setForm] = useState({
     date: new Date().toISOString().slice(0, 10),
     description: "",

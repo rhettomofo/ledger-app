@@ -29,6 +29,8 @@ export const ASSET_CATEGORY_STYLE = {
   Retirement: "#A9821F",
   Investment: "#8C5E9E",
   Cash: "#2F855A",
+  Checking: "#2F855A",
+  Savings: "#3E7C7C",
   Other: "#93A398",
 };
 
@@ -38,8 +40,15 @@ export const LIABILITY_CATEGORY_STYLE = {
   "Auto Loan": "#4A6FA5",
   "Student Loan": "#8C5E9E",
   "Personal Loan": "#B03A2E",
+  "Credit Card": "#B03A2E",
   Other: "#93A398",
 };
+
+// Account types that automatically appear on the Assets & Debts page,
+// kept in sync with their live running balance rather than being a
+// separately-entered number.
+export const CASH_LIKE_ACCOUNT_TYPES = ["Checking", "Savings", "Cash"];
+export const DEBT_LIKE_ACCOUNT_TYPES = ["Credit Card"];
 
 export function fmtMoney(n, opts = {}) {
   const val = Number(n) || 0;
