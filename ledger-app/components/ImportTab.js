@@ -2,9 +2,9 @@
 
 import { useRef, useState } from "react";
 import Papa from "papaparse";
-import { fmtMoney, guessCategory, findLikelyDuplicate, findField, COLUMN_ALIASES, BANK_CATEGORY_MAP } from "@/lib/constants";
+import { fmtMoney, guessCategory, findLikelyDuplicate, findField, COLUMN_ALIASES, BANK_CATEGORY_MAP, findCategoryFromRules } from "@/lib/constants";
 
-export default function ImportTab({ transactions, accounts, categoryNames, categoryColors, onImport, onAddTransfer }) {
+export default function ImportTab({ transactions, accounts, categoryNames, categoryColors, onImport, onAddTransfer, onLearnRule, merchantRules }) {
   const [rows, setRows] = useState(null);
   const [fileName, setFileName] = useState("");
   const [error, setError] = useState("");
@@ -50,7 +50,13 @@ export default function ImportTab({ transactions, accounts, categoryNames, categ
             }
 
             let category = null;
-            if (bankCategoryRaw && bankCategoryRaw.trim().toLowerCase() !== "uncategorized") {
+            let fromMemory = false;
+            const remembered = findCategoryFromRules(desc, merchantRules);
+            if (remembered && categoryNames.includes(remembered)) {
+              category = remembered;
+              fromMemory = true;
+            }
+            if (!category && bankCategoryRaw && bankCategoryRaw.trim().toLowerCase() !== "uncategorized") {
               const mapped = BANK_CATEGORY_MAP[bankCategoryRaw.trim().toLowerCase()];
               if (mapped && categoryNames.includes(mapped)) category = mapped;
             }
@@ -61,6 +67,7 @@ export default function ImportTab({ transactions, accounts, categoryNames, categ
               description: desc,
               amount,
               category,
+              fromMemory,
               account: targetAccount,
               otherAccount: "",
             };
@@ -90,7 +97,7 @@ export default function ImportTab({ transactions, accounts, categoryNames, categ
     });
   };
 
-  const updateRowCategory = (idx, cat) => setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, category: cat } : r)));
+  const updateRowCategory = (idx, cat) => setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, category: cat, fromMemory: false } : r)));
   const updateRowOtherAccount = (idx, acc) => setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, otherAccount: acc } : r)));
   const removeRow = (idx) => setRows((prev) => prev.filter((_, i) => i !== idx));
   const toggleExclude = (idx) => setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, excluded: !r.excluded } : r)));
@@ -114,9 +121,13 @@ export default function ImportTab({ transactions, accounts, categoryNames, categ
 
     let hadError = false;
     if (normalRows.length > 0) {
-      const toImport = normalRows.map(({ isDuplicate, duplicateOf, excluded, otherAccount, ...r }) => r);
+      const toImport = normalRows.map(({ isDuplicate, duplicateOf, excluded, otherAccount, fromMemory, ...r }) => r);
       const { error } = await onImport(toImport);
       if (error) hadError = true;
+      else if (onLearnRule) {
+        const worthLearning = normalRows.filter((r) => !r.fromMemory && r.category !== "Other");
+        await Promise.all(worthLearning.map((r) => onLearnRule(r.description, r.category)));
+      }
     }
     for (const r of transferRows) {
       await onAddTransfer({ account: r.account, otherAccount: r.otherAccount, amount: r.amount, date: r.date, note: r.description });
@@ -140,7 +151,7 @@ export default function ImportTab({ transactions, accounts, categoryNames, categ
     <div>
       <h1 className="font-display" style={{ fontSize: 24, marginBottom: 4 }}>Import CSV</h1>
       <p style={{ color: "var(--ink-muted)", fontSize: 14, marginTop: 0, marginBottom: 20 }}>
-        Bring in transactions exported from your bank or credit card
+        Bring in transactions exported from your bank or credit card. Categories you&apos;ve corrected before are remembered and applied automatically.
       </p>
 
       {error && (
@@ -245,6 +256,9 @@ export default function ImportTab({ transactions, accounts, categoryNames, categ
                       >
                         {[...categoryNames, "Transfer"].map((c) => <option key={c} value={c}>{c}</option>)}
                       </select>
+                      {r.fromMemory && (
+                        <div style={{ fontSize: 10, color: "var(--gold)", marginTop: 2 }}>remembered</div>
+                      )}
                       {r.category === "Transfer" && (
                         <select
                           className="input"

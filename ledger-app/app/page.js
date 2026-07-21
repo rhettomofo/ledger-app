@@ -67,7 +67,7 @@ export default function DashboardPage() {
             {data.error}
           </div>
         )}
-        {data.loading ? (
+        {!data.initialized ? (
           <p>Loading your data…</p>
         ) : (
           <>
@@ -124,6 +124,8 @@ export default function DashboardPage() {
                 categoryColors={data.categoryColors}
                 onImport={data.addTransactions}
                 onAddTransfer={data.addTransfer}
+                onLearnRule={data.learnMerchantRule}
+                merchantRules={data.merchantRules}
               />
             )}
             {tab === "goals" && (

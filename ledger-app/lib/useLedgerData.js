@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabaseClient";
 import { useAuth } from "./AuthContext";
-import { DEFAULT_CATEGORIES, CATEGORY_COLORS } from "./constants";
+import { DEFAULT_CATEGORIES, CATEGORY_COLORS, normalizeDesc } from "./constants";
 
 export function useLedgerData() {
   const { user } = useAuth();
@@ -14,7 +14,9 @@ export function useLedgerData() {
   const [goals, setGoals] = useState([]);
   const [assets, setAssets] = useState([]);
   const [liabilities, setLiabilities] = useState([]);
+  const [merchantRules, setMerchantRules] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [initialized, setInitialized] = useState(false);
   const [error, setError] = useState("");
 
   const loadAll = useCallback(async () => {
@@ -22,7 +24,7 @@ export function useLedgerData() {
     setLoading(true);
     setError("");
 
-    const [accRes, txRes, budRes, catRes, goalRes, assetRes, liabRes] = await Promise.all([
+    const [accRes, txRes, budRes, catRes, goalRes, assetRes, liabRes, ruleRes] = await Promise.all([
       supabase.from("accounts").select("*").order("created_at"),
       supabase.from("transactions").select("*").order("date", { ascending: false }),
       supabase.from("budgets").select("*"),
@@ -30,6 +32,7 @@ export function useLedgerData() {
       supabase.from("goals").select("*").order("created_at"),
       supabase.from("assets").select("*").order("created_at"),
       supabase.from("liabilities").select("*").order("created_at"),
+      supabase.from("merchant_rules").select("*"),
     ]);
 
     if (accRes.error) setError(accRes.error.message);
@@ -39,6 +42,7 @@ export function useLedgerData() {
     if (goalRes.error) setError(goalRes.error.message);
     if (assetRes.error) setError(assetRes.error.message);
     if (liabRes.error) setError(liabRes.error.message);
+    if (ruleRes.error) setError(ruleRes.error.message);
 
     setAccounts(accRes.data || []);
     setTransactions(txRes.data || []);
@@ -47,7 +51,9 @@ export function useLedgerData() {
     setGoals(goalRes.data || []);
     setAssets(assetRes.data || []);
     setLiabilities(liabRes.data || []);
+    setMerchantRules(ruleRes.data || []);
     setLoading(false);
+    setInitialized(true);
   }, [user]);
 
   useEffect(() => {
@@ -81,10 +87,26 @@ export function useLedgerData() {
     if (error) setError(error.message); else loadAll();
   };
 
+  // ---- Merchant memory (remembers "this vendor = this category") ----
+  const learnMerchantRule = async (description, category) => {
+    if (!description || !category || category === "Transfer") return;
+    const merchant_key = normalizeDesc(description);
+    if (!merchant_key) return;
+    await supabase
+      .from("merchant_rules")
+      .upsert({ user_id: user.id, merchant_key, category, updated_at: new Date().toISOString() }, { onConflict: "user_id,merchant_key" });
+    // Refresh just the rules list rather than the whole dataset, so this
+    // doesn't cause a visible reload every time someone edits a category.
+    const { data } = await supabase.from("merchant_rules").select("*");
+    setMerchantRules(data || []);
+  };
+
   // ---- Transactions ----
   const addTransaction = async (tx) => {
     const { error } = await supabase.from("transactions").insert({ ...tx, user_id: user.id });
-    if (error) setError(error.message); else loadAll();
+    if (error) { setError(error.message); return; }
+    if (tx.category) learnMerchantRule(tx.description, tx.category);
+    loadAll();
   };
   const addTransactions = async (txList) => {
     const rows = txList.map((t) => ({ ...t, user_id: user.id }));
@@ -149,8 +171,11 @@ export function useLedgerData() {
   };
 
   const updateTransactionCategory = async (id, category) => {
+    const target = transactions.find((t) => t.id === id);
     const { error } = await supabase.from("transactions").update({ category }).eq("id", id);
-    if (error) setError(error.message); else loadAll();
+    if (error) { setError(error.message); return; }
+    if (target) learnMerchantRule(target.description, category);
+    loadAll();
   };
 
   const deleteTransaction = async (id) => {
@@ -226,13 +251,14 @@ export function useLedgerData() {
   };
 
   return {
-    loading, error, setError,
+    loading, initialized, error, setError,
     accounts, transactions, budgets, categoryNames, categoryColors,
-    goals, assets, liabilities,
+    goals, assets, liabilities, merchantRules,
     addAccount, updateAccount, deleteAccount,
     addTransaction, addTransactions, addTransfer, convertTransactionToTransfer, updateTransactionCategory, deleteTransaction,
     setBudgetLimit,
     addCategory,
+    learnMerchantRule,
     addGoal, contributeToGoal, deleteGoal,
     addAsset, updateAssetValue, deleteAsset,
     addLiability, updateLiabilityValue, deleteLiability,

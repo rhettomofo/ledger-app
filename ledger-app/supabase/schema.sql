@@ -27,6 +27,17 @@ create table if not exists categories (
   unique (user_id, name)
 );
 
+-- MERCHANT RULES (remembers "this vendor = this category" like QBO's memory) --
+create table if not exists merchant_rules (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  merchant_key text not null,
+  category text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (user_id, merchant_key)
+);
+
 -- BUDGETS (one row per user per category = the monthly limit) -----------
 create table if not exists budgets (
   id uuid primary key default gen_random_uuid(),
@@ -96,12 +107,13 @@ alter table transactions enable row level security;
 alter table goals enable row level security;
 alter table assets enable row level security;
 alter table liabilities enable row level security;
+alter table merchant_rules enable row level security;
 
 do $$
 declare
   t text;
 begin
-  foreach t in array array['accounts','categories','budgets','transactions','goals','assets','liabilities']
+  foreach t in array array['accounts','categories','budgets','transactions','goals','assets','liabilities','merchant_rules']
   loop
     execute format('
       create policy "select own rows" on %I

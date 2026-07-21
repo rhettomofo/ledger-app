@@ -133,7 +133,7 @@ export function guessCategory(description) {
   return "Other";
 }
 
-function normalizeDesc(s) {
+export function normalizeDesc(s) {
   return (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
@@ -163,4 +163,13 @@ export function findLikelyDuplicate(row, candidates, dayWindow = 3) {
     if (Math.abs(tTime - rowTime) > dayWindow * DAY) return false;
     return descriptionsLikelyMatch(t.description, row.description);
   }) || null;
+}
+
+// "Merchant memory," the same idea as QuickBooks Online remembering how
+// you've categorized a vendor before. Rules are matched with the same
+// fuzzy comparison as duplicate detection, so a slightly different
+// reference number/suffix on the description still matches the same rule.
+export function findCategoryFromRules(description, rules) {
+  const match = rules.find((r) => descriptionsLikelyMatch(r.merchant_key, description));
+  return match ? match.category : null;
 }
