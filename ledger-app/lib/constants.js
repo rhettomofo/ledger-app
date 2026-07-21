@@ -203,6 +203,43 @@ export function findCategoryFromRules(description, rules) {
   return match ? match.category : null;
 }
 
+// Common connector/filler words that show up across lots of unrelated
+// transactions (delivery-app prefixes, entity suffixes, etc.) and
+// shouldn't count as a meaningful signal on their own — e.g. "Favor"
+// appears on many different orders through that delivery app, so two
+// transactions sharing only that word are not the same vendor.
+const GENERIC_WORDS = new Set([
+  "by", "now", "the", "and", "for", "to", "of", "a", "an", "is", "this", "that",
+  "inc", "llc", "co", "com", "corp", "ltd",
+]);
+
+function meaningfulTokens(description) {
+  return normalizeDesc(description).split(" ").filter((w) => w && !GENERIC_WORDS.has(w));
+}
+
+// A deliberately strict match, tuned for the bulk-recategorize feature.
+// This is much stricter than the general duplicate-detection matching,
+// because a false positive there just fails to flag a real duplicate,
+// while a false positive here could silently recategorize a pile of
+// genuinely unrelated transactions at once.
+function isConfidentVendorMatch(a, b) {
+  const na = normalizeDesc(a);
+  const nb = normalizeDesc(b);
+  if (!na || !nb) return false;
+  if (na === nb) return true;
+
+  const tokensA = meaningfulTokens(a);
+  const tokensB = meaningfulTokens(b);
+  const setA = new Set(tokensA);
+  const setB = new Set(tokensB);
+  if (setA.size === 0 || setB.size === 0) return false;
+
+  let overlap = 0;
+  setA.forEach((w) => { if (setB.has(w)) overlap++; });
+  const largerSize = Math.max(setA.size, setB.size);
+  return overlap >= 2 && overlap / largerSize >= 0.75;
+}
+
 // Finds every other (non-transfer) transaction that looks like it's from
 // the same merchant — used to offer "apply this category to the other N
 // transactions from this vendor too" after a manual recategorization.
@@ -210,6 +247,6 @@ export function findMatchingTransactions(description, transactions, excludeId) {
   return transactions.filter((t) => {
     if (t.id === excludeId) return false;
     if (t.is_transfer) return false;
-    return descriptionsLikelyMatch(t.description, description);
+    return isConfidentVendorMatch(t.description, description);
   });
 }
