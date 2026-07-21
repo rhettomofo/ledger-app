@@ -10,6 +10,35 @@ function firstOfThisMonth() {
 function todayStr() {
   return new Date().toISOString().slice(0, 10);
 }
+function toISO(d) {
+  return d.toISOString().slice(0, 10);
+}
+function daysAgo(n) {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return toISO(d);
+}
+
+const DATE_PRESETS = {
+  thisMonth: { label: "This month", range: () => [firstOfThisMonth(), todayStr()] },
+  lastMonth: {
+    label: "Last month",
+    range: () => {
+      const now = new Date();
+      const from = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const to = new Date(now.getFullYear(), now.getMonth(), 0);
+      return [toISO(from), toISO(to)];
+    },
+  },
+  last30: { label: "Last 30 days", range: () => [daysAgo(30), todayStr()] },
+  last90: { label: "Last 90 days", range: () => [daysAgo(90), todayStr()] },
+  thisYear: {
+    label: "This year",
+    range: () => [toISO(new Date(new Date().getFullYear(), 0, 1)), todayStr()],
+  },
+  allTime: { label: "All time", range: () => ["", ""] },
+  custom: { label: "Custom range", range: null },
+};
 
 export default function TransactionsTab({
   transactions, accounts, categoryNames, categoryColors,
@@ -20,6 +49,7 @@ export default function TransactionsTab({
   // accounts is already ordered oldest-first, so accounts[0] is whichever
   // account was created first — used as the default filter.
   const [accountFilter, setAccountFilter] = useState(accounts[0]?.name || "All");
+  const [datePreset, setDatePreset] = useState("thisMonth");
   const [dateFrom, setDateFrom] = useState(firstOfThisMonth());
   const [dateTo, setDateTo] = useState(todayStr());
   const [form, setForm] = useState({
@@ -34,8 +64,14 @@ export default function TransactionsTab({
 
   const otherAccountsForForm = accounts.filter((a) => a.name !== form.account);
 
-  const resetToThisMonth = () => { setDateFrom(firstOfThisMonth()); setDateTo(todayStr()); };
-  const clearDateFilter = () => { setDateFrom(""); setDateTo(""); };
+  const applyPreset = (key) => {
+    setDatePreset(key);
+    const [from, to] = DATE_PRESETS[key].range();
+    setDateFrom(from);
+    setDateTo(to);
+  };
+  const editDateFrom = (value) => { setDateFrom(value); setDatePreset("custom"); };
+  const editDateTo = (value) => { setDateTo(value); setDatePreset("custom"); };
 
   const filtered = transactions.filter((t) => {
     const q = query.trim().toLowerCase();
@@ -175,19 +211,20 @@ export default function TransactionsTab({
           </select>
         </label>
         <label style={{ fontSize: 13 }}>
+          Date range
+          <select className="input" style={{ display: "block", marginTop: 4 }} value={datePreset} onChange={(e) => applyPreset(e.target.value)}>
+            {Object.entries(DATE_PRESETS).filter(([k]) => k !== "custom").map(([k, p]) => <option key={k} value={k}>{p.label}</option>)}
+            {datePreset === "custom" && <option value="custom">Custom range</option>}
+          </select>
+        </label>
+        <label style={{ fontSize: 13 }}>
           From
-          <input className="input" style={{ display: "block", marginTop: 4 }} type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+          <input className="input" style={{ display: "block", marginTop: 4 }} type="date" value={dateFrom} onChange={(e) => editDateFrom(e.target.value)} />
         </label>
         <label style={{ fontSize: 13 }}>
           To
-          <input className="input" style={{ display: "block", marginTop: 4 }} type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+          <input className="input" style={{ display: "block", marginTop: 4 }} type="date" value={dateTo} onChange={(e) => editDateTo(e.target.value)} />
         </label>
-        <button onClick={resetToThisMonth} style={{ background: "none", border: "1px solid var(--line)", borderRadius: 6, padding: "8px 12px", fontSize: 13, color: "var(--forest)" }}>
-          This month
-        </button>
-        <button onClick={clearDateFilter} style={{ background: "none", border: "none", fontSize: 13, color: "var(--ink-muted)", textDecoration: "underline" }}>
-          All time
-        </button>
       </div>
 
       <div className="card perforated-top" style={{ padding: 0, overflowX: "auto" }}>
