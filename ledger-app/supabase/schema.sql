@@ -13,6 +13,7 @@ create table if not exists accounts (
   name text not null,
   type text not null,
   balance numeric not null default 0,
+  balance_as_of date not null default current_date,
   created_at timestamptz not null default now()
 );
 
@@ -45,6 +46,8 @@ create table if not exists transactions (
   category text not null,
   amount numeric not null,
   account text not null,
+  is_transfer boolean not null default false,
+  transfer_group_id uuid,
   created_at timestamptz not null default now()
 );
 

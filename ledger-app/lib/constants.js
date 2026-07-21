@@ -51,6 +51,18 @@ export function monthKey(dateStr) {
   return dateStr.slice(0, 7);
 }
 
+// An account's displayed balance is its starting balance plus every
+// transaction on that account dated on or after the "as of" date —
+// so it stays accurate automatically as you import or add transactions,
+// instead of needing to be updated by hand.
+export function computeAccountBalance(account, transactions) {
+  const asOf = account.balance_as_of ? new Date(account.balance_as_of + "T00:00:00").getTime() : -Infinity;
+  const txTotal = transactions
+    .filter((t) => t.account === account.name && new Date(t.date + "T00:00:00").getTime() >= asOf)
+    .reduce((s, t) => s + Number(t.amount), 0);
+  return Number(account.balance) + txTotal;
+}
+
 // Different banks label the same column differently. This looks for any of
 // several accepted header names (case-insensitive) instead of requiring one
 // exact name, so exports don't need to be edited before uploading.

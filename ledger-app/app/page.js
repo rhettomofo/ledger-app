@@ -13,6 +13,7 @@ import AccountTab from "@/components/AccountTab";
 import ImportTab from "@/components/ImportTab";
 import GoalsTab from "@/components/GoalsTab";
 import AssetsTab from "@/components/AssetsTab";
+import { computeAccountBalance } from "@/lib/constants";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -21,7 +22,7 @@ export default function DashboardPage() {
 
   const data = useLedgerData();
 
-  const totalBalance = data.accounts.reduce((s, a) => s + Number(a.balance), 0);
+  const totalBalance = data.accounts.reduce((s, a) => s + computeAccountBalance(a, data.transactions), 0);
   const totalAssets = data.assets.reduce((s, a) => s + Number(a.value), 0);
   const totalLiabilities = data.liabilities.reduce((s, l) => s + Number(l.value), 0);
   const netWorth = totalBalance + totalAssets - totalLiabilities;
@@ -54,11 +55,13 @@ export default function DashboardPage() {
                 budgets={data.budgets}
                 categoryColors={data.categoryColors}
                 netWorth={netWorth}
+                totalBalance={totalBalance}
               />
             )}
             {tab === "accounts" && (
               <AccountsTab
                 accounts={data.accounts}
+                transactions={data.transactions}
                 onAdd={data.addAccount}
                 onUpdate={data.updateAccount}
                 onDelete={data.deleteAccount}
@@ -71,6 +74,7 @@ export default function DashboardPage() {
                 categoryNames={data.categoryNames}
                 categoryColors={data.categoryColors}
                 onAdd={data.addTransaction}
+                onAddTransfer={data.addTransfer}
                 onDelete={data.deleteTransaction}
               />
             )}

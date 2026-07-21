@@ -92,7 +92,49 @@ export function useLedgerData() {
     if (error) setError(error.message); else loadAll();
     return { error };
   };
+
+  // A transfer writes two linked rows — money leaving one account and
+  // arriving in another — both flagged so they're excluded from spending
+  // and income totals (it's not new spending or new income, just your own
+  // money moving between your own accounts).
+  const addTransfer = async ({ fromAccount, toAccount, amount, date, note }) => {
+    const groupId = crypto.randomUUID();
+    const label = note?.trim() ? note.trim() : "Transfer";
+    const rows = [
+      {
+        user_id: user.id,
+        date,
+        description: `${label} to ${toAccount}`,
+        category: "Transfer",
+        amount: -Math.abs(amount),
+        account: fromAccount,
+        is_transfer: true,
+        transfer_group_id: groupId,
+      },
+      {
+        user_id: user.id,
+        date,
+        description: `${label} from ${fromAccount}`,
+        category: "Transfer",
+        amount: Math.abs(amount),
+        account: toAccount,
+        is_transfer: true,
+        transfer_group_id: groupId,
+      },
+    ];
+    const { error } = await supabase.from("transactions").insert(rows);
+    if (error) setError(error.message); else loadAll();
+  };
+
   const deleteTransaction = async (id) => {
+    const target = transactions.find((t) => t.id === id);
+    if (target?.is_transfer && target.transfer_group_id) {
+      // Delete both sides of the transfer together, so you never end up
+      // with only half of it still sitting in your history.
+      const { error } = await supabase.from("transactions").delete().eq("transfer_group_id", target.transfer_group_id);
+      if (error) setError(error.message); else loadAll();
+      return;
+    }
     const { error } = await supabase.from("transactions").delete().eq("id", id);
     if (error) setError(error.message); else loadAll();
   };
@@ -161,7 +203,7 @@ export function useLedgerData() {
     accounts, transactions, budgets, categoryNames, categoryColors,
     goals, assets, liabilities,
     addAccount, updateAccount, deleteAccount,
-    addTransaction, addTransactions, deleteTransaction,
+    addTransaction, addTransactions, addTransfer, deleteTransaction,
     setBudgetLimit,
     addCategory,
     addGoal, contributeToGoal, deleteGoal,

@@ -2,12 +2,11 @@
 
 import { fmtMoney, monthKey } from "@/lib/constants";
 
-export default function OverviewTab({ accounts, transactions, budgets, categoryColors, netWorth }) {
-  const totalBalance = accounts.reduce((s, a) => s + Number(a.balance), 0);
+export default function OverviewTab({ accounts, transactions, budgets, categoryColors, netWorth, totalBalance }) {
 
   const now = new Date();
   const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const currentTx = transactions.filter((t) => monthKey(t.date) === currentMonthKey);
+  const currentTx = transactions.filter((t) => monthKey(t.date) === currentMonthKey && !t.is_transfer);
 
   const spentThisMonth = currentTx
     .filter((t) => Number(t.amount) < 0)
