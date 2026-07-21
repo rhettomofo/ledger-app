@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import Papa from "papaparse";
-import { fmtMoney, guessCategory, findLikelyDuplicate } from "@/lib/constants";
+import { fmtMoney, guessCategory, findLikelyDuplicate, findField, COLUMN_ALIASES, BANK_CATEGORY_MAP } from "@/lib/constants";
 
 export default function ImportTab({ transactions, accounts, categoryNames, categoryColors, onImport }) {
   const [rows, setRows] = useState(null);
@@ -11,6 +11,7 @@ export default function ImportTab({ transactions, accounts, categoryNames, categ
   const [targetAccount, setTargetAccount] = useState(accounts[0]?.name || "");
   const [flipSigns, setFlipSigns] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [usedIndicatorColumn, setUsedIndicatorColumn] = useState(false);
   const inputRef = useRef(null);
 
   const handleFile = (file) => {
@@ -20,22 +21,46 @@ export default function ImportTab({ transactions, accounts, categoryNames, categ
       skipEmptyLines: true,
       complete: (results) => {
         try {
+          let usedIndicator = false;
+
           const parsed = results.data.map((r, i) => {
-            const dateRaw = r.Date || r.date;
-            const desc = r.Description || r.description || r.Memo || r.memo;
-            const amtRaw = r.Amount || r.amount;
-            if (!dateRaw || !desc || amtRaw === undefined) throw new Error(`Row ${i + 2} is missing a required column.`);
+            const dateRaw = findField(r, COLUMN_ALIASES.date);
+            const desc = findField(r, COLUMN_ALIASES.description);
+            const amtRaw = findField(r, COLUMN_ALIASES.amount);
+            const indicatorRaw = findField(r, COLUMN_ALIASES.indicator);
+            const bankCategoryRaw = findField(r, COLUMN_ALIASES.category);
+
+            if (!dateRaw || !desc || amtRaw === undefined) {
+              throw new Error(`Row ${i + 2} is missing a required column (need a date, description, and amount).`);
+            }
             const d = new Date(dateRaw);
             if (Number.isNaN(d.getTime())) throw new Error(`Row ${i + 2} has an unreadable date: "${dateRaw}"`);
+
             let amount = parseFloat(String(amtRaw).replace(/[^0-9.-]/g, ""));
             if (Number.isNaN(amount)) throw new Error(`Row ${i + 2} has an unreadable amount: "${amtRaw}"`);
-            if (flipSigns) amount = -amount;
-            const category = r.Category || r.category || guessCategory(desc);
+
+            if (indicatorRaw && /credit/i.test(indicatorRaw)) {
+              amount = Math.abs(amount);
+              usedIndicator = true;
+            } else if (indicatorRaw && /debit/i.test(indicatorRaw)) {
+              amount = -Math.abs(amount);
+              usedIndicator = true;
+            } else if (flipSigns) {
+              amount = -amount;
+            }
+
+            let category = null;
+            if (bankCategoryRaw && bankCategoryRaw.trim().toLowerCase() !== "uncategorized") {
+              const mapped = BANK_CATEGORY_MAP[bankCategoryRaw.trim().toLowerCase()];
+              if (mapped && categoryNames.includes(mapped)) category = mapped;
+            }
+            if (!category) category = guessCategory(desc);
+
             return {
               date: d.toISOString().slice(0, 10),
               description: desc,
               amount,
-              category: categoryNames.includes(category) ? category : guessCategory(desc),
+              category,
               account: targetAccount,
             };
           });
@@ -54,6 +79,7 @@ export default function ImportTab({ transactions, accounts, categoryNames, categ
 
           setRows(withDupeFlags);
           setFileName(file.name);
+          setUsedIndicatorColumn(usedIndicator);
         } catch (e) {
           setError(e.message);
           setRows(null);
@@ -141,14 +167,20 @@ export default function ImportTab({ transactions, accounts, categoryNames, categ
 
       {rows && (
         <div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12, flexWrap: "wrap", gap: 8 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4, flexWrap: "wrap", gap: 8 }}>
             <p style={{ fontSize: 14, margin: 0 }}>
               <strong>{fileName}</strong> — {rows.length} row{rows.length === 1 ? "" : "s"} parsed for <strong>{targetAccount}</strong>
             </p>
-            <button onClick={() => { setRows(null); setFileName(""); }} style={{ background: "none", border: "none", fontSize: 12, color: "var(--ink-muted)", textDecoration: "underline" }}>
+            <button onClick={() => { setRows(null); setFileName(""); setUsedIndicatorColumn(false); }} style={{ background: "none", border: "none", fontSize: 12, color: "var(--ink-muted)", textDecoration: "underline" }}>
               Cancel
             </button>
           </div>
+          {usedIndicatorColumn && (
+            <p style={{ fontSize: 12, color: "var(--ink-muted)", marginTop: 0, marginBottom: 12 }}>
+              Detected a Credit/Debit column in this file and used it to set amounts automatically — the checkbox above wasn't needed.
+            </p>
+          )}
+          {!usedIndicatorColumn && <div style={{ marginBottom: 12 }} />}
 
           {duplicateCount > 0 && (
             <div className="card" style={{ background: "var(--stamp-bg)", color: "var(--stamp)", marginBottom: 12, border: "none", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>

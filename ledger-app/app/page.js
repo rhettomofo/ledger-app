@@ -11,6 +11,8 @@ import TransactionsTab from "@/components/TransactionsTab";
 import BudgetsTab from "@/components/BudgetsTab";
 import AccountTab from "@/components/AccountTab";
 import ImportTab from "@/components/ImportTab";
+import GoalsTab from "@/components/GoalsTab";
+import AssetsTab from "@/components/AssetsTab";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -18,6 +20,11 @@ export default function DashboardPage() {
   const [tab, setTab] = useState("overview");
 
   const data = useLedgerData();
+
+  const totalBalance = data.accounts.reduce((s, a) => s + Number(a.balance), 0);
+  const totalAssets = data.assets.reduce((s, a) => s + Number(a.value), 0);
+  const totalLiabilities = data.liabilities.reduce((s, l) => s + Number(l.value), 0);
+  const netWorth = totalBalance + totalAssets - totalLiabilities;
 
   useEffect(() => {
     if (!authLoading && !user) router.replace("/login");
@@ -46,6 +53,7 @@ export default function DashboardPage() {
                 transactions={data.transactions}
                 budgets={data.budgets}
                 categoryColors={data.categoryColors}
+                netWorth={netWorth}
               />
             )}
             {tab === "accounts" && (
@@ -82,6 +90,27 @@ export default function DashboardPage() {
                 categoryNames={data.categoryNames}
                 categoryColors={data.categoryColors}
                 onImport={data.addTransactions}
+              />
+            )}
+            {tab === "goals" && (
+              <GoalsTab
+                goals={data.goals}
+                onAdd={data.addGoal}
+                onContribute={data.contributeToGoal}
+                onDelete={data.deleteGoal}
+              />
+            )}
+            {tab === "assets" && (
+              <AssetsTab
+                assets={data.assets}
+                liabilities={data.liabilities}
+                totalBalance={totalBalance}
+                onAddAsset={data.addAsset}
+                onUpdateAsset={data.updateAssetValue}
+                onDeleteAsset={data.deleteAsset}
+                onAddLiability={data.addLiability}
+                onUpdateLiability={data.updateLiabilityValue}
+                onDeleteLiability={data.deleteLiability}
               />
             )}
             {tab === "account" && <AccountTab />}

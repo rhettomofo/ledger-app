@@ -11,6 +11,9 @@ export function useLedgerData() {
   const [transactions, setTransactions] = useState([]);
   const [budgets, setBudgets] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [goals, setGoals] = useState([]);
+  const [assets, setAssets] = useState([]);
+  const [liabilities, setLiabilities] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -19,22 +22,31 @@ export function useLedgerData() {
     setLoading(true);
     setError("");
 
-    const [accRes, txRes, budRes, catRes] = await Promise.all([
+    const [accRes, txRes, budRes, catRes, goalRes, assetRes, liabRes] = await Promise.all([
       supabase.from("accounts").select("*").order("created_at"),
       supabase.from("transactions").select("*").order("date", { ascending: false }),
       supabase.from("budgets").select("*"),
       supabase.from("categories").select("*"),
+      supabase.from("goals").select("*").order("created_at"),
+      supabase.from("assets").select("*").order("created_at"),
+      supabase.from("liabilities").select("*").order("created_at"),
     ]);
 
     if (accRes.error) setError(accRes.error.message);
     if (txRes.error) setError(txRes.error.message);
     if (budRes.error) setError(budRes.error.message);
     if (catRes.error) setError(catRes.error.message);
+    if (goalRes.error) setError(goalRes.error.message);
+    if (assetRes.error) setError(assetRes.error.message);
+    if (liabRes.error) setError(liabRes.error.message);
 
     setAccounts(accRes.data || []);
     setTransactions(txRes.data || []);
     setBudgets(budRes.data || []);
     setCategories(catRes.data || []);
+    setGoals(goalRes.data || []);
+    setAssets(assetRes.data || []);
+    setLiabilities(liabRes.data || []);
     setLoading(false);
   }, [user]);
 
@@ -99,13 +111,62 @@ export function useLedgerData() {
     if (error) setError(error.message); else loadAll();
   };
 
+  // ---- Savings Goals ----
+  const addGoal = async (goal) => {
+    const { error } = await supabase.from("goals").insert({ ...goal, user_id: user.id });
+    if (error) setError(error.message); else loadAll();
+  };
+  const contributeToGoal = async (id, amount) => {
+    const target = goals.find((g) => g.id === id);
+    if (!target) return;
+    const newCurrent = Math.max(0, Number(target.current) + amount);
+    const { error } = await supabase.from("goals").update({ current: newCurrent }).eq("id", id);
+    if (error) setError(error.message); else loadAll();
+  };
+  const deleteGoal = async (id) => {
+    const { error } = await supabase.from("goals").delete().eq("id", id);
+    if (error) setError(error.message); else loadAll();
+  };
+
+  // ---- Assets ----
+  const addAsset = async (asset) => {
+    const { error } = await supabase.from("assets").insert({ ...asset, user_id: user.id });
+    if (error) setError(error.message); else loadAll();
+  };
+  const updateAssetValue = async (id, value) => {
+    const { error } = await supabase.from("assets").update({ value }).eq("id", id);
+    if (error) setError(error.message); else loadAll();
+  };
+  const deleteAsset = async (id) => {
+    const { error } = await supabase.from("assets").delete().eq("id", id);
+    if (error) setError(error.message); else loadAll();
+  };
+
+  // ---- Liabilities (debts) ----
+  const addLiability = async (liability) => {
+    const { error } = await supabase.from("liabilities").insert({ ...liability, user_id: user.id });
+    if (error) setError(error.message); else loadAll();
+  };
+  const updateLiabilityValue = async (id, value) => {
+    const { error } = await supabase.from("liabilities").update({ value }).eq("id", id);
+    if (error) setError(error.message); else loadAll();
+  };
+  const deleteLiability = async (id) => {
+    const { error } = await supabase.from("liabilities").delete().eq("id", id);
+    if (error) setError(error.message); else loadAll();
+  };
+
   return {
     loading, error, setError,
     accounts, transactions, budgets, categoryNames, categoryColors,
+    goals, assets, liabilities,
     addAccount, updateAccount, deleteAccount,
     addTransaction, addTransactions, deleteTransaction,
     setBudgetLimit,
     addCategory,
+    addGoal, contributeToGoal, deleteGoal,
+    addAsset, updateAssetValue, deleteAsset,
+    addLiability, updateLiabilityValue, deleteLiability,
     reload: loadAll,
   };
 }

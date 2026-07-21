@@ -20,6 +20,27 @@ export const CATEGORY_COLORS = {
 
 export const ACCOUNT_TYPES = ["Checking", "Savings", "Credit Card", "Cash", "Other"];
 
+export const GOAL_ICON_NAMES = ["Target", "Home", "Car", "Sparkles", "Landmark"];
+
+export const ASSET_CATEGORIES = ["Real Estate", "Vehicle", "Retirement", "Investment", "Cash", "Other"];
+export const ASSET_CATEGORY_STYLE = {
+  "Real Estate": "#16382C",
+  Vehicle: "#4A6FA5",
+  Retirement: "#A9821F",
+  Investment: "#8C5E9E",
+  Cash: "#2F855A",
+  Other: "#93A398",
+};
+
+export const LIABILITY_CATEGORIES = ["Mortgage", "Auto Loan", "Student Loan", "Personal Loan", "Other"];
+export const LIABILITY_CATEGORY_STYLE = {
+  Mortgage: "#16382C",
+  "Auto Loan": "#4A6FA5",
+  "Student Loan": "#8C5E9E",
+  "Personal Loan": "#B03A2E",
+  Other: "#93A398",
+};
+
 export function fmtMoney(n, opts = {}) {
   const val = Number(n) || 0;
   const sign = val < 0 ? "-" : opts.forceSign ? "+" : "";
@@ -29,6 +50,53 @@ export function fmtMoney(n, opts = {}) {
 export function monthKey(dateStr) {
   return dateStr.slice(0, 7);
 }
+
+// Different banks label the same column differently. This looks for any of
+// several accepted header names (case-insensitive) instead of requiring one
+// exact name, so exports don't need to be edited before uploading.
+export function findField(row, aliases) {
+  const keys = Object.keys(row);
+  for (const alias of aliases) {
+    const match = keys.find((k) => k.trim().toLowerCase() === alias);
+    if (match !== undefined) return row[match];
+  }
+  return undefined;
+}
+
+export const COLUMN_ALIASES = {
+  date: ["date", "book date", "transaction date", "posted date", "post date"],
+  description: ["description", "memo", "payee", "name", "merchant"],
+  amount: ["amount", "transaction amount"],
+  indicator: ["credit/debit indicator", "debit/credit", "type", "transaction type"],
+  category: ["category", "transaction group"],
+};
+
+// Maps common bank/aggregator category labels to this app's own categories.
+// Anything not listed (or "Uncategorized") falls back to guessCategory().
+export const BANK_CATEGORY_MAP = {
+  "auto & transport": "Transport",
+  "bills & utilities": "Utilities",
+  "business services": "Other",
+  "fees & charges": "Other",
+  "financial": "Other",
+  "food & dining": "Dining",
+  "gifts & donations": "Other",
+  "health & fitness": "Health",
+  "personal care": "Health",
+  "income": "Income",
+  "investments": "Other",
+  "shopping": "Shopping",
+  "taxes": "Other",
+  "transfer": "Other",
+  "travel": "Other",
+  "groceries": "Groceries",
+  "rent": "Housing",
+  "mortgage & rent": "Housing",
+  "entertainment": "Entertainment",
+  "kids": "Childcare",
+  "childcare": "Childcare",
+  "insurance": "Insurance",
+};
 
 export function guessCategory(description) {
   const d = (description || "").toLowerCase();

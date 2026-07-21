@@ -1,6 +1,6 @@
 "use client";
 
-import { LayoutGrid, Wallet, Receipt, PiggyBank, UploadCloud, User } from "lucide-react";
+import { LayoutGrid, Wallet, Receipt, PiggyBank, UploadCloud, User, Target, Landmark } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 
 const NAV = [
@@ -8,8 +8,10 @@ const NAV = [
   { id: "accounts", label: "Accounts", icon: Wallet },
   { id: "transactions", label: "Transactions", icon: Receipt },
   { id: "budgets", label: "Budgets", icon: PiggyBank },
+  { id: "goals", label: "Savings Goals", icon: Target },
+  { id: "assets", label: "Assets & Debts", icon: Landmark },
   { id: "import", label: "Import CSV", icon: UploadCloud },
-  { id: "account", label: "Account", icon: User },
+  { id: "account", label: "Profile", icon: User },
 ];
 
 export default function Sidebar({ tab, setTab }) {

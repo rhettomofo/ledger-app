@@ -11,14 +11,13 @@ be hosted for real and used by more than one person.
 - **Accounts** — add, rename, edit balance, delete
 - **Transactions** — add, search, delete
 - **Budgets** — set a monthly limit per category, see progress
-- **Import CSV** — drag-and-drop a bank/card export, with duplicate detection against your existing transactions and a sign-flip option for credit card statements
+- **Import CSV** — drag-and-drop a bank/card export, with automatic column detection, automatic categorization (using your bank's own category if it provides one, otherwise a keyword guess), duplicate detection against your existing transactions, and a sign-flip option for credit card statements
+- **Savings Goals** — set a target amount and date per goal, log contributions, track progress
+- **Assets & Debts** — track what you own and what you owe, with a real Net Worth figure (cash + assets − debts) shown on Overview
 
-## What's not wired up yet
+## Notes
 
-Savings Goals and Assets/Liabilities from the original prototype aren't ported
-over yet. The database schema (`supabase/schema.sql`) already has tables
-ready for both — they just need matching pages/components, following the
-same pattern as Accounts or Import CSV.
+Everything above is fully wired to the real database — nothing left to build for the core feature set from the original prototype.
 
 ---
 

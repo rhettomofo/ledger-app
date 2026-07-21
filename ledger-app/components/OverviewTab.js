@@ -2,7 +2,7 @@
 
 import { fmtMoney, monthKey } from "@/lib/constants";
 
-export default function OverviewTab({ accounts, transactions, budgets, categoryColors }) {
+export default function OverviewTab({ accounts, transactions, budgets, categoryColors, netWorth }) {
   const totalBalance = accounts.reduce((s, a) => s + Number(a.balance), 0);
 
   const now = new Date();
@@ -30,6 +30,7 @@ export default function OverviewTab({ accounts, transactions, budgets, categoryC
       <p style={{ color: "var(--ink-muted)", fontSize: 14, marginTop: 0, marginBottom: 24 }}>This month</p>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginBottom: 20 }}>
+        <StatCard label="Net worth" value={fmtMoney(netWorth)} tone="gold" />
         <StatCard label="Total balance" value={fmtMoney(totalBalance)} />
         <StatCard label="Spent this month" value={fmtMoney(spentThisMonth)} tone="stamp" />
         <StatCard label="Income this month" value={fmtMoney(incomeThisMonth)} tone="gold" />

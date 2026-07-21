@@ -39,7 +39,7 @@ export default function AccountTab() {
 
   return (
     <div>
-      <h1 className="font-display" style={{ fontSize: 24, marginBottom: 4 }}>Account</h1>
+      <h1 className="font-display" style={{ fontSize: 24, marginBottom: 4 }}>Profile</h1>
       <p style={{ color: "var(--ink-muted)", fontSize: 14, marginTop: 0, marginBottom: 24 }}>Manage your login</p>
 
       <div className="card" style={{ maxWidth: 420, marginBottom: 16 }}>
